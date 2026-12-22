@@ -1,0 +1,6 @@
+The checker `make install` fetches and `make check` runs: EquitySI/vth-community at this commit,
+its scripts/check_entry.py and the core (EquitySI/vth) at that commit's CORE_REVISION. Both are
+public; no credential is needed. Move the revision forward to check against a newer catalog.
+
+repository https://github.com/EquitySI/vth-community
+revision f0c9c490c33f981429ecbb7dc1f1df7243c5866b

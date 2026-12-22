@@ -1,0 +1,41 @@
+[build-system]
+requires = ["setuptools>=77"]
+build-backend = "setuptools.build_meta"
+
+# The id is <owner>.<slug>: the owner's GitHub login, lower case, and the package's slug (Spec 41
+# section 5).
+[project]
+name = "kimnt93.dnse"
+version = "1.0.0"
+description = "A broker connector for vth: the DNSE OpenAPI sandbox (UAT), read only."
+license = "MIT"
+requires-python = ">=3.11"
+dependencies = []
+
+[project.optional-dependencies]
+dev = ["pytest>=8.0.0"]
+
+# One entry point in the group of a broker connector; the value is inside the package's own
+# import path.
+[project.entry-points."vector_trading.connectors"]
+kimnt93-dnse-sandbox = "vth.community_kimnt93.dnse:DnseSandboxReadOnly"
+
+# The manifest `vth plugins install` shows before it installs (Spec 41 section 5). The one host
+# is the DNSE sandbox (UAT); the connector refuses every other host, every order and every cancel.
+[tool.vth]
+kind = "connector"
+contract_revision = 2
+hosts = ["openapi-uat.dnse.com.vn"]
+sends = "Signed GET requests to the DNSE sandbox (UAT) only, once a person adds a sandbox account: the API key, a date, a nonce and an HMAC signature in the headers, and the sub-account id and symbol in the path or query. Never an order, a cancel or an OTP request."
+credentials = ["API_KEY", "API_SECRET"]
+
+# vth/ and vth/community_<owner>/ are implicit namespace packages: no __init__.py in them.
+[tool.setuptools.packages.find]
+where = ["src"]
+include = ["vth.community_kimnt93.dnse*"]
+
+[tool.pytest.ini_options]
+minversion = "8.0"
+testpaths = ["tests"]
+pythonpath = ["src"]
+addopts = "-ra --strict-markers"
