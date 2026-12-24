@@ -6,7 +6,7 @@ build-backend = "setuptools.build_meta"
 # section 5).
 [project]
 name = "kimnt93.dnse"
-version = "1.0.0"
+version = "1.0.1"
 description = "A broker connector for vth: the DNSE OpenAPI sandbox (UAT), read only."
 license = "MIT"
 requires-python = ">=3.11"
