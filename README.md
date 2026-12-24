@@ -4,7 +4,7 @@ title: "DNSE sandbox, read only"
 summary: "A DNSE OpenAPI connector for the sandbox (UAT) only and read only: balances, positions, orders, fills, quotes. It sends no order."
 tags: [vth-community, broker, dnse, vietnam, sandbox, read-only]
 license: MIT
-support_url: https://github.com/kimnt93/kimnt93-dnse/issues
+support_url: https://github.com/kimnt93/dnse-lightspeed-api-v2/issues
 changelog:
   "1.0.0": "The first version: the DNSE sandbox, read only. Submit and cancel refuse; no OTP or trading token is requested."
 ---
