@@ -6,6 +6,7 @@ tags: [vth-community, broker, dnse, vietnam, sandbox, read-only]
 license: MIT
 support_url: https://github.com/kimnt93/dnse-lightspeed-api-v2/issues
 changelog:
+  "1.0.1": "The code is in src/. Not released: the DNSE address of this version no longer answers."
   "1.0.0": "The first version: the DNSE sandbox, read only. Submit and cancel refuse; no OTP or trading token is requested."
 ---
 
@@ -52,7 +53,7 @@ environment, SANDBOX), and enter the sandbox key and secret at
 `make install` once, then `make check`: the checker of the vth community catalog
 (EquitySI/vth-community at the commit in `checker.txt`, with the core it pins) runs the core
 checker, `python -m vector_trading.extensions.check --type connector`, and the tests in
-`1.0.0/tests/`. CI runs the same with no secret.
+`tests/`. CI runs the same with no secret.
 
 `docs/` holds the guides of this kind, and `.agents/skills/connector-developer/SKILL.md` the
 contract and the checks for an agent.
