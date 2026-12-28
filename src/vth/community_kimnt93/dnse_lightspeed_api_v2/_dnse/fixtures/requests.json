@@ -1,0 +1,3561 @@
+{
+ "schema": "vth.connector.requests.v1",
+ "venue": "dnse",
+ "connectors": {
+  "dnse-sandbox": {
+   "steps": [
+    {
+     "step": "sign in",
+     "ended": "ok",
+     "requests": [
+      {
+       "method": "GET",
+       "url": "https://sb-openapi.dnse.com.vn/accounts",
+       "query": [],
+       "headers": [
+        [
+         "X-API-Key",
+         "{api_key}"
+        ],
+        [
+         "X-Aux-Date",
+         "Tue, 24 Mar 2026 03:00:00 GMT"
+        ],
+        [
+         "X-Signature",
+         "Signature keyId=\"{api_key}\",algorithm=\"hmac-sha256\",headers=\"(request-target) x-aux-date\",signature=\"P6%2B8pOC3wMzXwnFSAohNkIeW19H0fn6i7Ay9VSJpmkM%3D\",nonce=\"00000000000040008000000000000001\""
+        ],
+        [
+         "version",
+         "2026-07-23"
+        ]
+       ]
+      },
+      {
+       "method": "POST",
+       "url": "https://sb-openapi.dnse.com.vn/registration/send-email-otp",
+       "query": [],
+       "headers": [
+        [
+         "Content-Length",
+         "0"
+        ],
+        [
+         "X-API-Key",
+         "{api_key}"
+        ],
+        [
+         "X-Aux-Date",
+         "Tue, 24 Mar 2026 03:00:00 GMT"
+        ],
+        [
+         "X-Signature",
+         "Signature keyId=\"{api_key}\",algorithm=\"hmac-sha256\",headers=\"(request-target) x-aux-date\",signature=\"m48vkz%2FKC11brvGBBZpfLPKb1pyy0gl5mpSVbatoFfI%3D\",nonce=\"00000000000040008000000000000002\""
+        ],
+        [
+         "version",
+         "2026-07-23"
+        ]
+       ]
+      },
+      {
+       "method": "POST",
+       "url": "https://sb-openapi.dnse.com.vn/registration/trading-token",
+       "query": [],
+       "headers": [
+        [
+         "X-API-Key",
+         "{api_key}"
+        ],
+        [
+         "X-Aux-Date",
+         "Tue, 24 Mar 2026 03:00:00 GMT"
+        ],
+        [
+         "X-Signature",
+         "Signature keyId=\"{api_key}\",algorithm=\"hmac-sha256\",headers=\"(request-target) x-aux-date\",signature=\"8nfWb4rxSI95%2Bio3rh1%2BEgbjeLZPx4eFGARkureRm88%3D\",nonce=\"00000000000040008000000000000003\""
+        ],
+        [
+         "version",
+         "2026-07-23"
+        ],
+        [
+         "Content-Length",
+         "43"
+        ],
+        [
+         "Content-Type",
+         "application/json"
+        ]
+       ],
+       "body": "{\"otpType\":\"email_otp\",\"passcode\":\"123456\"}"
+      }
+     ]
+    },
+    {
+     "step": "doctor",
+     "ended": "ok",
+     "requests": [
+      {
+       "method": "GET",
+       "url": "https://sb-openapi.dnse.com.vn/accounts",
+       "query": [],
+       "headers": [
+        [
+         "X-API-Key",
+         "{api_key}"
+        ],
+        [
+         "X-Aux-Date",
+         "Tue, 24 Mar 2026 03:00:00 GMT"
+        ],
+        [
+         "X-Signature",
+         "Signature keyId=\"{api_key}\",algorithm=\"hmac-sha256\",headers=\"(request-target) x-aux-date\",signature=\"L2h4DOpj0ZzAGpD9S1jfKPDaASa48fK6hJLfD3wWGQY%3D\",nonce=\"00000000000040008000000000000004\""
+        ],
+        [
+         "version",
+         "2026-07-23"
+        ]
+       ]
+      }
+     ]
+    },
+    {
+     "step": "account",
+     "ended": "ok",
+     "requests": [
+      {
+       "method": "GET",
+       "url": "https://sb-openapi.dnse.com.vn/accounts/0000000001/balances",
+       "query": [],
+       "headers": [
+        [
+         "X-API-Key",
+         "{api_key}"
+        ],
+        [
+         "X-Aux-Date",
+         "Tue, 24 Mar 2026 03:00:00 GMT"
+        ],
+        [
+         "X-Signature",
+         "Signature keyId=\"{api_key}\",algorithm=\"hmac-sha256\",headers=\"(request-target) x-aux-date\",signature=\"L%2FBg4m2bxVb4Ky0zj42pxVHUNd0hW3MBfurgZM1UH28%3D\",nonce=\"00000000000040008000000000000005\""
+        ],
+        [
+         "version",
+         "2026-07-23"
+        ]
+       ]
+      },
+      {
+       "method": "GET",
+       "url": "https://sb-openapi.dnse.com.vn/accounts/0000000001/positions",
+       "query": [
+        "marketType=STOCK"
+       ],
+       "headers": [
+        [
+         "X-API-Key",
+         "{api_key}"
+        ],
+        [
+         "X-Aux-Date",
+         "Tue, 24 Mar 2026 03:00:00 GMT"
+        ],
+        [
+         "X-Signature",
+         "Signature keyId=\"{api_key}\",algorithm=\"hmac-sha256\",headers=\"(request-target) x-aux-date\",signature=\"23MLxbLxmvfbyNCrvIFT9HrSGi7xHOHO%2B2h8iKVBhmc%3D\",nonce=\"00000000000040008000000000000006\""
+        ],
+        [
+         "version",
+         "2026-07-23"
+        ]
+       ]
+      },
+      {
+       "method": "GET",
+       "url": "https://sb-openapi.dnse.com.vn/price/HPG/secdef",
+       "query": [
+        "boardId=G1"
+       ],
+       "headers": [
+        [
+         "X-API-Key",
+         "{api_key}"
+        ],
+        [
+         "X-Aux-Date",
+         "Tue, 24 Mar 2026 03:00:00 GMT"
+        ],
+        [
+         "X-Signature",
+         "Signature keyId=\"{api_key}\",algorithm=\"hmac-sha256\",headers=\"(request-target) x-aux-date\",signature=\"iqkctDa9ZBqa3c1EvwgLdvFvlZjnNNAIQHyXnVdKAT4%3D\",nonce=\"00000000000040008000000000000007\""
+        ],
+        [
+         "version",
+         "2026-07-23"
+        ]
+       ]
+      },
+      {
+       "method": "GET",
+       "url": "https://sb-openapi.dnse.com.vn/accounts/0000000001/loan-packages",
+       "query": [
+        "marketType=STOCK",
+        "symbol=HPG"
+       ],
+       "headers": [
+        [
+         "X-API-Key",
+         "{api_key}"
+        ],
+        [
+         "X-Aux-Date",
+         "Tue, 24 Mar 2026 03:00:00 GMT"
+        ],
+        [
+         "X-Signature",
+         "Signature keyId=\"{api_key}\",algorithm=\"hmac-sha256\",headers=\"(request-target) x-aux-date\",signature=\"T1PFEymYVOKiRNMs64X3yDlCAKtLwpAQbvTV7BPYuwo%3D\",nonce=\"00000000000040008000000000000008\""
+        ],
+        [
+         "version",
+         "2026-07-23"
+        ]
+       ]
+      },
+      {
+       "method": "GET",
+       "url": "https://sb-openapi.dnse.com.vn/accounts/0000000001/ppse",
+       "query": [
+        "marketType=STOCK",
+        "symbol=HPG",
+        "price=1000000",
+        "loanPackageId=5757"
+       ],
+       "headers": [
+        [
+         "X-API-Key",
+         "{api_key}"
+        ],
+        [
+         "X-Aux-Date",
+         "Tue, 24 Mar 2026 03:00:00 GMT"
+        ],
+        [
+         "X-Signature",
+         "Signature keyId=\"{api_key}\",algorithm=\"hmac-sha256\",headers=\"(request-target) x-aux-date\",signature=\"nxW12LSyukg3jQcBzHYb4xBqylkBwlZBqKMYGemY1Hw%3D\",nonce=\"00000000000040008000000000000009\""
+        ],
+        [
+         "version",
+         "2026-07-23"
+        ]
+       ]
+      }
+     ]
+    },
+    {
+     "step": "instruments",
+     "ended": "ok",
+     "requests": [
+      {
+       "method": "GET",
+       "url": "https://sb-openapi.dnse.com.vn/market/instruments",
+       "query": [
+        "securityGroupId=ST",
+        "limit=100",
+        "page=1"
+       ],
+       "headers": [
+        [
+         "X-API-Key",
+         "{api_key}"
+        ],
+        [
+         "X-Aux-Date",
+         "Tue, 24 Mar 2026 03:00:00 GMT"
+        ],
+        [
+         "X-Signature",
+         "Signature keyId=\"{api_key}\",algorithm=\"hmac-sha256\",headers=\"(request-target) x-aux-date\",signature=\"uf1Epff2I5WdRTPkRN4nqyhRlaMWPXLpJBXiIz3IjUU%3D\",nonce=\"0000000000004000800000000000000a\""
+        ],
+        [
+         "version",
+         "2026-07-23"
+        ]
+       ]
+      }
+     ]
+    },
+    {
+     "step": "instrument",
+     "ended": "ok",
+     "requests": [
+      {
+       "method": "GET",
+       "url": "https://sb-openapi.dnse.com.vn/market/instruments",
+       "query": [
+        "symbol=ACB",
+        "limit=100",
+        "page=1"
+       ],
+       "headers": [
+        [
+         "X-API-Key",
+         "{api_key}"
+        ],
+        [
+         "X-Aux-Date",
+         "Tue, 24 Mar 2026 03:00:00 GMT"
+        ],
+        [
+         "X-Signature",
+         "Signature keyId=\"{api_key}\",algorithm=\"hmac-sha256\",headers=\"(request-target) x-aux-date\",signature=\"B07AmsPK30hfQcknTrI68rwNRgAnhbDARIlqRbRpqKs%3D\",nonce=\"0000000000004000800000000000000b\""
+        ],
+        [
+         "version",
+         "2026-07-23"
+        ]
+       ]
+      }
+     ]
+    },
+    {
+     "step": "constraints",
+     "ended": "ok",
+     "requests": [
+      {
+       "method": "GET",
+       "url": "https://sb-openapi.dnse.com.vn/market/instruments",
+       "query": [
+        "symbol=ACB",
+        "limit=100",
+        "page=1"
+       ],
+       "headers": [
+        [
+         "X-API-Key",
+         "{api_key}"
+        ],
+        [
+         "X-Aux-Date",
+         "Tue, 24 Mar 2026 03:00:00 GMT"
+        ],
+        [
+         "X-Signature",
+         "Signature keyId=\"{api_key}\",algorithm=\"hmac-sha256\",headers=\"(request-target) x-aux-date\",signature=\"TzvWBE8grbAADfkcDledLnJ7hrLSgo2bxkrS5ULOoGA%3D\",nonce=\"0000000000004000800000000000000c\""
+        ],
+        [
+         "version",
+         "2026-07-23"
+        ]
+       ]
+      }
+     ]
+    },
+    {
+     "step": "quote",
+     "ended": "ok",
+     "requests": [
+      {
+       "method": "GET",
+       "url": "https://sb-openapi.dnse.com.vn/price/ACB/quotes/latest",
+       "query": [
+        "boardId=G1"
+       ],
+       "headers": [
+        [
+         "X-API-Key",
+         "{api_key}"
+        ],
+        [
+         "X-Aux-Date",
+         "Tue, 24 Mar 2026 03:00:00 GMT"
+        ],
+        [
+         "X-Signature",
+         "Signature keyId=\"{api_key}\",algorithm=\"hmac-sha256\",headers=\"(request-target) x-aux-date\",signature=\"dALrZibDCbF5KxFcChxDURGk71wQvQleb9MkMW%2Bh%2BG0%3D\",nonce=\"0000000000004000800000000000000d\""
+        ],
+        [
+         "version",
+         "2026-07-23"
+        ]
+       ]
+      }
+     ]
+    },
+    {
+     "step": "market gap",
+     "ended": "ok",
+     "requests": [
+      {
+       "method": "GET",
+       "url": "https://sb-openapi.dnse.com.vn/price/ACB/secdef",
+       "query": [
+        "boardId=G1"
+       ],
+       "headers": [
+        [
+         "X-API-Key",
+         "{api_key}"
+        ],
+        [
+         "X-Aux-Date",
+         "Tue, 24 Mar 2026 03:00:00 GMT"
+        ],
+        [
+         "X-Signature",
+         "Signature keyId=\"{api_key}\",algorithm=\"hmac-sha256\",headers=\"(request-target) x-aux-date\",signature=\"tz%2Fn0Jcjb9DveARlwyj66cNnK310GRwyP%2FTa6w2aWNU%3D\",nonce=\"0000000000004000800000000000000e\""
+        ],
+        [
+         "version",
+         "2026-07-23"
+        ]
+       ]
+      }
+     ]
+    },
+    {
+     "step": "BUY LIMIT DAY",
+     "ended": "ok",
+     "requests": [
+      {
+       "method": "GET",
+       "url": "https://sb-openapi.dnse.com.vn/market/instruments",
+       "query": [
+        "symbol=ACB",
+        "limit=100",
+        "page=1"
+       ],
+       "headers": [
+        [
+         "X-API-Key",
+         "{api_key}"
+        ],
+        [
+         "X-Aux-Date",
+         "Tue, 24 Mar 2026 03:00:00 GMT"
+        ],
+        [
+         "X-Signature",
+         "Signature keyId=\"{api_key}\",algorithm=\"hmac-sha256\",headers=\"(request-target) x-aux-date\",signature=\"NPyixGj0MMftiOzstDfBq519MhqS2j2KBLeUTISHlgs%3D\",nonce=\"0000000000004000800000000000000f\""
+        ],
+        [
+         "version",
+         "2026-07-23"
+        ]
+       ]
+      },
+      {
+       "method": "GET",
+       "url": "https://sb-openapi.dnse.com.vn/price/ACB/secdef",
+       "query": [
+        "boardId=G1"
+       ],
+       "headers": [
+        [
+         "X-API-Key",
+         "{api_key}"
+        ],
+        [
+         "X-Aux-Date",
+         "Tue, 24 Mar 2026 03:00:00 GMT"
+        ],
+        [
+         "X-Signature",
+         "Signature keyId=\"{api_key}\",algorithm=\"hmac-sha256\",headers=\"(request-target) x-aux-date\",signature=\"WfqXqkNNiv0thNQCsDWLrLCT5HZ32ndg%2Fvg9hVW7%2FHI%3D\",nonce=\"00000000000040008000000000000010\""
+        ],
+        [
+         "version",
+         "2026-07-23"
+        ]
+       ]
+      },
+      {
+       "method": "GET",
+       "url": "https://sb-openapi.dnse.com.vn/accounts/0000000001/loan-packages",
+       "query": [
+        "marketType=STOCK",
+        "symbol=ACB"
+       ],
+       "headers": [
+        [
+         "X-API-Key",
+         "{api_key}"
+        ],
+        [
+         "X-Aux-Date",
+         "Tue, 24 Mar 2026 03:00:00 GMT"
+        ],
+        [
+         "X-Signature",
+         "Signature keyId=\"{api_key}\",algorithm=\"hmac-sha256\",headers=\"(request-target) x-aux-date\",signature=\"aMT0b1tkzjxsmBbw2R%2FA97GtXbbt0EUirgaGKeY2F%2BQ%3D\",nonce=\"00000000000040008000000000000011\""
+        ],
+        [
+         "version",
+         "2026-07-23"
+        ]
+       ]
+      },
+      {
+       "method": "POST",
+       "url": "https://sb-openapi.dnse.com.vn/accounts/0000000001/orders",
+       "query": [
+        "marketType=STOCK",
+        "orderCategory=NORMAL"
+       ],
+       "headers": [
+        [
+         "X-API-Key",
+         "{api_key}"
+        ],
+        [
+         "X-Aux-Date",
+         "Tue, 24 Mar 2026 03:00:00 GMT"
+        ],
+        [
+         "X-Signature",
+         "Signature keyId=\"{api_key}\",algorithm=\"hmac-sha256\",headers=\"(request-target) x-aux-date\",signature=\"J4KEr%2Fk%2FJeAD%2BBZMgt7WdsJDjA441W6I9XaHzjvry5k%3D\",nonce=\"00000000000040008000000000000012\""
+        ],
+        [
+         "version",
+         "2026-07-23"
+        ],
+        [
+         "trading-token",
+         "TOKEN-PLACEHOLDER-NOT-A-SECRET"
+        ],
+        [
+         "Content-Length",
+         "95"
+        ],
+        [
+         "Content-Type",
+         "application/json"
+        ]
+       ],
+       "body": "{\"symbol\":\"ACB\",\"side\":\"NB\",\"orderType\":\"LO\",\"price\":25000,\"quantity\":100,\"loanPackageId\":5757}"
+      }
+     ]
+    },
+    {
+     "step": "SELL LIMIT DAY",
+     "ended": "ok",
+     "requests": [
+      {
+       "method": "GET",
+       "url": "https://sb-openapi.dnse.com.vn/market/instruments",
+       "query": [
+        "symbol=ACB",
+        "limit=100",
+        "page=1"
+       ],
+       "headers": [
+        [
+         "X-API-Key",
+         "{api_key}"
+        ],
+        [
+         "X-Aux-Date",
+         "Tue, 24 Mar 2026 03:00:00 GMT"
+        ],
+        [
+         "X-Signature",
+         "Signature keyId=\"{api_key}\",algorithm=\"hmac-sha256\",headers=\"(request-target) x-aux-date\",signature=\"TtkSjDw2BX0OYjdwSolbE1PqgLnLrTbcHRKdGdtTPz8%3D\",nonce=\"00000000000040008000000000000013\""
+        ],
+        [
+         "version",
+         "2026-07-23"
+        ]
+       ]
+      },
+      {
+       "method": "GET",
+       "url": "https://sb-openapi.dnse.com.vn/price/ACB/secdef",
+       "query": [
+        "boardId=G1"
+       ],
+       "headers": [
+        [
+         "X-API-Key",
+         "{api_key}"
+        ],
+        [
+         "X-Aux-Date",
+         "Tue, 24 Mar 2026 03:00:00 GMT"
+        ],
+        [
+         "X-Signature",
+         "Signature keyId=\"{api_key}\",algorithm=\"hmac-sha256\",headers=\"(request-target) x-aux-date\",signature=\"7DClw2geFQ7vpJGcOh1kUk8oQtbgfz6IfOf5yy5mHcw%3D\",nonce=\"00000000000040008000000000000014\""
+        ],
+        [
+         "version",
+         "2026-07-23"
+        ]
+       ]
+      },
+      {
+       "method": "POST",
+       "url": "https://sb-openapi.dnse.com.vn/accounts/0000000001/orders",
+       "query": [
+        "marketType=STOCK",
+        "orderCategory=NORMAL"
+       ],
+       "headers": [
+        [
+         "X-API-Key",
+         "{api_key}"
+        ],
+        [
+         "X-Aux-Date",
+         "Tue, 24 Mar 2026 03:00:00 GMT"
+        ],
+        [
+         "X-Signature",
+         "Signature keyId=\"{api_key}\",algorithm=\"hmac-sha256\",headers=\"(request-target) x-aux-date\",signature=\"EU186lc9fG43wLRx8GBoaT8Yd3QFVFMYl5Goj9Uwu9o%3D\",nonce=\"00000000000040008000000000000015\""
+        ],
+        [
+         "version",
+         "2026-07-23"
+        ],
+        [
+         "trading-token",
+         "TOKEN-PLACEHOLDER-NOT-A-SECRET"
+        ],
+        [
+         "Content-Length",
+         "95"
+        ],
+        [
+         "Content-Type",
+         "application/json"
+        ]
+       ],
+       "body": "{\"symbol\":\"ACB\",\"side\":\"NS\",\"orderType\":\"LO\",\"price\":25000,\"quantity\":100,\"loanPackageId\":5757}"
+      }
+     ]
+    },
+    {
+     "step": "the same order again",
+     "ended": "ok",
+     "requests": []
+    },
+    {
+     "step": "the same id with other content",
+     "ended": "ORDER_DUPLICATE",
+     "requests": []
+    },
+    {
+     "step": "an id with a dash",
+     "ended": "ok",
+     "requests": [
+      {
+       "method": "GET",
+       "url": "https://sb-openapi.dnse.com.vn/market/instruments",
+       "query": [
+        "symbol=ACB",
+        "limit=100",
+        "page=1"
+       ],
+       "headers": [
+        [
+         "X-API-Key",
+         "{api_key}"
+        ],
+        [
+         "X-Aux-Date",
+         "Tue, 24 Mar 2026 03:00:00 GMT"
+        ],
+        [
+         "X-Signature",
+         "Signature keyId=\"{api_key}\",algorithm=\"hmac-sha256\",headers=\"(request-target) x-aux-date\",signature=\"Vd2GWESAdZAiAJ5Gj8MAqtLwso20u0YAt8KVyExYh1U%3D\",nonce=\"00000000000040008000000000000016\""
+        ],
+        [
+         "version",
+         "2026-07-23"
+        ]
+       ]
+      },
+      {
+       "method": "GET",
+       "url": "https://sb-openapi.dnse.com.vn/price/ACB/secdef",
+       "query": [
+        "boardId=G1"
+       ],
+       "headers": [
+        [
+         "X-API-Key",
+         "{api_key}"
+        ],
+        [
+         "X-Aux-Date",
+         "Tue, 24 Mar 2026 03:00:00 GMT"
+        ],
+        [
+         "X-Signature",
+         "Signature keyId=\"{api_key}\",algorithm=\"hmac-sha256\",headers=\"(request-target) x-aux-date\",signature=\"u05s%2BPm4MrLDoiNX%2FnSE%2Flc1vN9I%2FFtogY18eQhEr%2BI%3D\",nonce=\"00000000000040008000000000000017\""
+        ],
+        [
+         "version",
+         "2026-07-23"
+        ]
+       ]
+      },
+      {
+       "method": "POST",
+       "url": "https://sb-openapi.dnse.com.vn/accounts/0000000001/orders",
+       "query": [
+        "marketType=STOCK",
+        "orderCategory=NORMAL"
+       ],
+       "headers": [
+        [
+         "X-API-Key",
+         "{api_key}"
+        ],
+        [
+         "X-Aux-Date",
+         "Tue, 24 Mar 2026 03:00:00 GMT"
+        ],
+        [
+         "X-Signature",
+         "Signature keyId=\"{api_key}\",algorithm=\"hmac-sha256\",headers=\"(request-target) x-aux-date\",signature=\"H0LnH7TO4YLEekZzhm1QKBIWzED12MnkRDChhUiK7Is%3D\",nonce=\"00000000000040008000000000000018\""
+        ],
+        [
+         "version",
+         "2026-07-23"
+        ],
+        [
+         "trading-token",
+         "TOKEN-PLACEHOLDER-NOT-A-SECRET"
+        ],
+        [
+         "Content-Length",
+         "95"
+        ],
+        [
+         "Content-Type",
+         "application/json"
+        ]
+       ],
+       "body": "{\"symbol\":\"ACB\",\"side\":\"NB\",\"orderType\":\"LO\",\"price\":25000,\"quantity\":100,\"loanPackageId\":5757}"
+      }
+     ]
+    },
+    {
+     "step": "a quantity between two steps",
+     "ended": "ORDER_CONSTRAINT",
+     "requests": [
+      {
+       "method": "GET",
+       "url": "https://sb-openapi.dnse.com.vn/market/instruments",
+       "query": [
+        "symbol=ACB",
+        "limit=100",
+        "page=1"
+       ],
+       "headers": [
+        [
+         "X-API-Key",
+         "{api_key}"
+        ],
+        [
+         "X-Aux-Date",
+         "Tue, 24 Mar 2026 03:00:00 GMT"
+        ],
+        [
+         "X-Signature",
+         "Signature keyId=\"{api_key}\",algorithm=\"hmac-sha256\",headers=\"(request-target) x-aux-date\",signature=\"cdPz%2FDyHGtj8V7mzT9Xnfrv4cRLKFob9kjsACJ1jjsQ%3D\",nonce=\"00000000000040008000000000000019\""
+        ],
+        [
+         "version",
+         "2026-07-23"
+        ]
+       ]
+      }
+     ]
+    },
+    {
+     "step": "a price between two ticks",
+     "ended": "ORDER_CONSTRAINT",
+     "requests": [
+      {
+       "method": "GET",
+       "url": "https://sb-openapi.dnse.com.vn/market/instruments",
+       "query": [
+        "symbol=ACB",
+        "limit=100",
+        "page=1"
+       ],
+       "headers": [
+        [
+         "X-API-Key",
+         "{api_key}"
+        ],
+        [
+         "X-Aux-Date",
+         "Tue, 24 Mar 2026 03:00:00 GMT"
+        ],
+        [
+         "X-Signature",
+         "Signature keyId=\"{api_key}\",algorithm=\"hmac-sha256\",headers=\"(request-target) x-aux-date\",signature=\"r7Zo0MCfwE73LBexgedWAZUq%2Fs0JeETrXxYpio6ojis%3D\",nonce=\"0000000000004000800000000000001a\""
+        ],
+        [
+         "version",
+         "2026-07-23"
+        ]
+       ]
+      }
+     ]
+    },
+    {
+     "step": "reduce only",
+     "ended": "ok",
+     "requests": [
+      {
+       "method": "GET",
+       "url": "https://sb-openapi.dnse.com.vn/market/instruments",
+       "query": [
+        "symbol=ACB",
+        "limit=100",
+        "page=1"
+       ],
+       "headers": [
+        [
+         "X-API-Key",
+         "{api_key}"
+        ],
+        [
+         "X-Aux-Date",
+         "Tue, 24 Mar 2026 03:00:00 GMT"
+        ],
+        [
+         "X-Signature",
+         "Signature keyId=\"{api_key}\",algorithm=\"hmac-sha256\",headers=\"(request-target) x-aux-date\",signature=\"PUICjt%2BAMMitn6BVzmTSzQEdpUgSrQ0yuJvGtF1bf7g%3D\",nonce=\"0000000000004000800000000000001b\""
+        ],
+        [
+         "version",
+         "2026-07-23"
+        ]
+       ]
+      },
+      {
+       "method": "GET",
+       "url": "https://sb-openapi.dnse.com.vn/price/ACB/secdef",
+       "query": [
+        "boardId=G1"
+       ],
+       "headers": [
+        [
+         "X-API-Key",
+         "{api_key}"
+        ],
+        [
+         "X-Aux-Date",
+         "Tue, 24 Mar 2026 03:00:00 GMT"
+        ],
+        [
+         "X-Signature",
+         "Signature keyId=\"{api_key}\",algorithm=\"hmac-sha256\",headers=\"(request-target) x-aux-date\",signature=\"Sd04eW14un%2FbvFK3nzBIQA6r%2BUiDeqvCR%2FcRN%2BHYInY%3D\",nonce=\"0000000000004000800000000000001c\""
+        ],
+        [
+         "version",
+         "2026-07-23"
+        ]
+       ]
+      },
+      {
+       "method": "POST",
+       "url": "https://sb-openapi.dnse.com.vn/accounts/0000000001/orders",
+       "query": [
+        "marketType=STOCK",
+        "orderCategory=NORMAL"
+       ],
+       "headers": [
+        [
+         "X-API-Key",
+         "{api_key}"
+        ],
+        [
+         "X-Aux-Date",
+         "Tue, 24 Mar 2026 03:00:00 GMT"
+        ],
+        [
+         "X-Signature",
+         "Signature keyId=\"{api_key}\",algorithm=\"hmac-sha256\",headers=\"(request-target) x-aux-date\",signature=\"0IJh85wWLK9cbCpt3iyC%2ByPxDo0aDzU14WcoPh7AKOQ%3D\",nonce=\"0000000000004000800000000000001d\""
+        ],
+        [
+         "version",
+         "2026-07-23"
+        ],
+        [
+         "trading-token",
+         "TOKEN-PLACEHOLDER-NOT-A-SECRET"
+        ],
+        [
+         "Content-Length",
+         "95"
+        ],
+        [
+         "Content-Type",
+         "application/json"
+        ]
+       ],
+       "body": "{\"symbol\":\"ACB\",\"side\":\"NB\",\"orderType\":\"LO\",\"price\":25000,\"quantity\":100,\"loanPackageId\":5757}"
+      }
+     ]
+    },
+    {
+     "step": "open orders",
+     "ended": "ok",
+     "requests": [
+      {
+       "method": "GET",
+       "url": "https://sb-openapi.dnse.com.vn/accounts/0000000001/orders",
+       "query": [
+        "marketType=STOCK",
+        "orderCategory=NORMAL",
+        "pageIndex=0",
+        "pageSize=100"
+       ],
+       "headers": [
+        [
+         "X-API-Key",
+         "{api_key}"
+        ],
+        [
+         "X-Aux-Date",
+         "Tue, 24 Mar 2026 03:00:00 GMT"
+        ],
+        [
+         "X-Signature",
+         "Signature keyId=\"{api_key}\",algorithm=\"hmac-sha256\",headers=\"(request-target) x-aux-date\",signature=\"hm%2Bctrvj4nhTHrrD8tMc5ugLe5ORwcitDQuU5G2CrSs%3D\",nonce=\"0000000000004000800000000000001e\""
+        ],
+        [
+         "version",
+         "2026-07-23"
+        ]
+       ]
+      }
+     ]
+    },
+    {
+     "step": "cancel",
+     "ended": "ok",
+     "requests": [
+      {
+       "method": "GET",
+       "url": "https://sb-openapi.dnse.com.vn/accounts/0000000001/orders/1001",
+       "query": [
+        "marketType=STOCK",
+        "orderCategory=NORMAL"
+       ],
+       "headers": [
+        [
+         "X-API-Key",
+         "{api_key}"
+        ],
+        [
+         "X-Aux-Date",
+         "Tue, 24 Mar 2026 03:00:00 GMT"
+        ],
+        [
+         "X-Signature",
+         "Signature keyId=\"{api_key}\",algorithm=\"hmac-sha256\",headers=\"(request-target) x-aux-date\",signature=\"HT18G5ncePkmYdXqYIcYXsx%2FYQobPRJYe4GcGixJWCs%3D\",nonce=\"0000000000004000800000000000001f\""
+        ],
+        [
+         "version",
+         "2026-07-23"
+        ]
+       ]
+      },
+      {
+       "method": "DELETE",
+       "url": "https://sb-openapi.dnse.com.vn/accounts/0000000001/orders/1001",
+       "query": [
+        "marketType=STOCK",
+        "orderCategory=NORMAL"
+       ],
+       "headers": [
+        [
+         "X-API-Key",
+         "{api_key}"
+        ],
+        [
+         "X-Aux-Date",
+         "Tue, 24 Mar 2026 03:00:00 GMT"
+        ],
+        [
+         "X-Signature",
+         "Signature keyId=\"{api_key}\",algorithm=\"hmac-sha256\",headers=\"(request-target) x-aux-date\",signature=\"0cN%2FQiXrXS%2BejJYq6lPU2YK7We9veDPGjmZaMCkHKMc%3D\",nonce=\"00000000000040008000000000000020\""
+        ],
+        [
+         "version",
+         "2026-07-23"
+        ],
+        [
+         "trading-token",
+         "TOKEN-PLACEHOLDER-NOT-A-SECRET"
+        ]
+       ]
+      }
+     ]
+    },
+    {
+     "step": "cancel again",
+     "ended": "ORDER_UNKNOWN",
+     "requests": [
+      {
+       "method": "GET",
+       "url": "https://sb-openapi.dnse.com.vn/accounts/0000000001/orders/1001",
+       "query": [
+        "marketType=STOCK",
+        "orderCategory=NORMAL"
+       ],
+       "headers": [
+        [
+         "X-API-Key",
+         "{api_key}"
+        ],
+        [
+         "X-Aux-Date",
+         "Tue, 24 Mar 2026 03:00:00 GMT"
+        ],
+        [
+         "X-Signature",
+         "Signature keyId=\"{api_key}\",algorithm=\"hmac-sha256\",headers=\"(request-target) x-aux-date\",signature=\"%2BTEBsbLaPesJgpmvrDlMD9BcW%2FJ7u9kjqFds3jtjalI%3D\",nonce=\"00000000000040008000000000000021\""
+        ],
+        [
+         "version",
+         "2026-07-23"
+        ]
+       ]
+      }
+     ]
+    },
+    {
+     "step": "cancel an id that was never sent",
+     "ended": "ORDER_UNKNOWN",
+     "requests": []
+    },
+    {
+     "step": "an order to fill",
+     "ended": "ok",
+     "requests": [
+      {
+       "method": "GET",
+       "url": "https://sb-openapi.dnse.com.vn/market/instruments",
+       "query": [
+        "symbol=ACB",
+        "limit=100",
+        "page=1"
+       ],
+       "headers": [
+        [
+         "X-API-Key",
+         "{api_key}"
+        ],
+        [
+         "X-Aux-Date",
+         "Tue, 24 Mar 2026 03:00:00 GMT"
+        ],
+        [
+         "X-Signature",
+         "Signature keyId=\"{api_key}\",algorithm=\"hmac-sha256\",headers=\"(request-target) x-aux-date\",signature=\"78wnGFTwvOCsOKi%2F0nEE637xaoSJKRggs6iyVK707k0%3D\",nonce=\"00000000000040008000000000000022\""
+        ],
+        [
+         "version",
+         "2026-07-23"
+        ]
+       ]
+      },
+      {
+       "method": "GET",
+       "url": "https://sb-openapi.dnse.com.vn/price/ACB/secdef",
+       "query": [
+        "boardId=G1"
+       ],
+       "headers": [
+        [
+         "X-API-Key",
+         "{api_key}"
+        ],
+        [
+         "X-Aux-Date",
+         "Tue, 24 Mar 2026 03:00:00 GMT"
+        ],
+        [
+         "X-Signature",
+         "Signature keyId=\"{api_key}\",algorithm=\"hmac-sha256\",headers=\"(request-target) x-aux-date\",signature=\"rjBYmmEACu%2BRpMXZR6xs8PcIbv77UmSjt%2B%2FxqYlXP5U%3D\",nonce=\"00000000000040008000000000000023\""
+        ],
+        [
+         "version",
+         "2026-07-23"
+        ]
+       ]
+      },
+      {
+       "method": "POST",
+       "url": "https://sb-openapi.dnse.com.vn/accounts/0000000001/orders",
+       "query": [
+        "marketType=STOCK",
+        "orderCategory=NORMAL"
+       ],
+       "headers": [
+        [
+         "X-API-Key",
+         "{api_key}"
+        ],
+        [
+         "X-Aux-Date",
+         "Tue, 24 Mar 2026 03:00:00 GMT"
+        ],
+        [
+         "X-Signature",
+         "Signature keyId=\"{api_key}\",algorithm=\"hmac-sha256\",headers=\"(request-target) x-aux-date\",signature=\"WdiXDk4YD3owpmAQt6ny01fCSkg%2BT8acdOwU8HBJWTs%3D\",nonce=\"00000000000040008000000000000024\""
+        ],
+        [
+         "version",
+         "2026-07-23"
+        ],
+        [
+         "trading-token",
+         "TOKEN-PLACEHOLDER-NOT-A-SECRET"
+        ],
+        [
+         "Content-Length",
+         "95"
+        ],
+        [
+         "Content-Type",
+         "application/json"
+        ]
+       ],
+       "body": "{\"symbol\":\"ACB\",\"side\":\"NB\",\"orderType\":\"LO\",\"price\":25000,\"quantity\":100,\"loanPackageId\":5757}"
+      }
+     ]
+    },
+    {
+     "step": "an order to fill",
+     "ended": "ok",
+     "requests": [
+      {
+       "method": "GET",
+       "url": "https://sb-openapi.dnse.com.vn/market/instruments",
+       "query": [
+        "symbol=ACB",
+        "limit=100",
+        "page=1"
+       ],
+       "headers": [
+        [
+         "X-API-Key",
+         "{api_key}"
+        ],
+        [
+         "X-Aux-Date",
+         "Tue, 24 Mar 2026 03:00:00 GMT"
+        ],
+        [
+         "X-Signature",
+         "Signature keyId=\"{api_key}\",algorithm=\"hmac-sha256\",headers=\"(request-target) x-aux-date\",signature=\"TeguGgOPlBBSYoPI0gwxa%2FJOepeKi11%2Fd6woW71cXCo%3D\",nonce=\"00000000000040008000000000000025\""
+        ],
+        [
+         "version",
+         "2026-07-23"
+        ]
+       ]
+      },
+      {
+       "method": "GET",
+       "url": "https://sb-openapi.dnse.com.vn/price/ACB/secdef",
+       "query": [
+        "boardId=G1"
+       ],
+       "headers": [
+        [
+         "X-API-Key",
+         "{api_key}"
+        ],
+        [
+         "X-Aux-Date",
+         "Tue, 24 Mar 2026 03:00:00 GMT"
+        ],
+        [
+         "X-Signature",
+         "Signature keyId=\"{api_key}\",algorithm=\"hmac-sha256\",headers=\"(request-target) x-aux-date\",signature=\"6FZdS2arDIudVMdZz6LRsl01G4OjyVsibOyIWyEAqw8%3D\",nonce=\"00000000000040008000000000000026\""
+        ],
+        [
+         "version",
+         "2026-07-23"
+        ]
+       ]
+      },
+      {
+       "method": "POST",
+       "url": "https://sb-openapi.dnse.com.vn/accounts/0000000001/orders",
+       "query": [
+        "marketType=STOCK",
+        "orderCategory=NORMAL"
+       ],
+       "headers": [
+        [
+         "X-API-Key",
+         "{api_key}"
+        ],
+        [
+         "X-Aux-Date",
+         "Tue, 24 Mar 2026 03:00:00 GMT"
+        ],
+        [
+         "X-Signature",
+         "Signature keyId=\"{api_key}\",algorithm=\"hmac-sha256\",headers=\"(request-target) x-aux-date\",signature=\"MoY8K6z4erTsytrMSSKaTQ6fcTURG0Xh9qTC6OEWOiU%3D\",nonce=\"00000000000040008000000000000027\""
+        ],
+        [
+         "version",
+         "2026-07-23"
+        ],
+        [
+         "trading-token",
+         "TOKEN-PLACEHOLDER-NOT-A-SECRET"
+        ],
+        [
+         "Content-Length",
+         "95"
+        ],
+        [
+         "Content-Type",
+         "application/json"
+        ]
+       ],
+       "body": "{\"symbol\":\"ACB\",\"side\":\"NB\",\"orderType\":\"LO\",\"price\":25000,\"quantity\":200,\"loanPackageId\":5757}"
+      }
+     ]
+    },
+    {
+     "step": "an order to fill",
+     "ended": "ok",
+     "requests": [
+      {
+       "method": "GET",
+       "url": "https://sb-openapi.dnse.com.vn/market/instruments",
+       "query": [
+        "symbol=ACB",
+        "limit=100",
+        "page=1"
+       ],
+       "headers": [
+        [
+         "X-API-Key",
+         "{api_key}"
+        ],
+        [
+         "X-Aux-Date",
+         "Tue, 24 Mar 2026 03:00:00 GMT"
+        ],
+        [
+         "X-Signature",
+         "Signature keyId=\"{api_key}\",algorithm=\"hmac-sha256\",headers=\"(request-target) x-aux-date\",signature=\"4kUQw94Zu7WjiHIblAdBKOLDPmLjKzT0lzypWVu7kFQ%3D\",nonce=\"00000000000040008000000000000028\""
+        ],
+        [
+         "version",
+         "2026-07-23"
+        ]
+       ]
+      },
+      {
+       "method": "GET",
+       "url": "https://sb-openapi.dnse.com.vn/price/ACB/secdef",
+       "query": [
+        "boardId=G1"
+       ],
+       "headers": [
+        [
+         "X-API-Key",
+         "{api_key}"
+        ],
+        [
+         "X-Aux-Date",
+         "Tue, 24 Mar 2026 03:00:00 GMT"
+        ],
+        [
+         "X-Signature",
+         "Signature keyId=\"{api_key}\",algorithm=\"hmac-sha256\",headers=\"(request-target) x-aux-date\",signature=\"cSTc7S8DBLAUlfShIjJCh16hrNEr6PJ1S7O3Pv9CzBY%3D\",nonce=\"00000000000040008000000000000029\""
+        ],
+        [
+         "version",
+         "2026-07-23"
+        ]
+       ]
+      },
+      {
+       "method": "POST",
+       "url": "https://sb-openapi.dnse.com.vn/accounts/0000000001/orders",
+       "query": [
+        "marketType=STOCK",
+        "orderCategory=NORMAL"
+       ],
+       "headers": [
+        [
+         "X-API-Key",
+         "{api_key}"
+        ],
+        [
+         "X-Aux-Date",
+         "Tue, 24 Mar 2026 03:00:00 GMT"
+        ],
+        [
+         "X-Signature",
+         "Signature keyId=\"{api_key}\",algorithm=\"hmac-sha256\",headers=\"(request-target) x-aux-date\",signature=\"t6bUB8yRZgyrk%2FGWEnjMM74a2u2Ek2ssB5QQGLWJaI4%3D\",nonce=\"0000000000004000800000000000002a\""
+        ],
+        [
+         "version",
+         "2026-07-23"
+        ],
+        [
+         "trading-token",
+         "TOKEN-PLACEHOLDER-NOT-A-SECRET"
+        ],
+        [
+         "Content-Length",
+         "95"
+        ],
+        [
+         "Content-Type",
+         "application/json"
+        ]
+       ],
+       "body": "{\"symbol\":\"ACB\",\"side\":\"NB\",\"orderType\":\"LO\",\"price\":25000,\"quantity\":300,\"loanPackageId\":5757}"
+      }
+     ]
+    },
+    {
+     "step": "fills",
+     "ended": "ok",
+     "requests": [
+      {
+       "method": "GET",
+       "url": "https://sb-openapi.dnse.com.vn/accounts/0000000001/orders",
+       "query": [
+        "marketType=STOCK",
+        "orderCategory=NORMAL",
+        "pageIndex=0",
+        "pageSize=100"
+       ],
+       "headers": [
+        [
+         "X-API-Key",
+         "{api_key}"
+        ],
+        [
+         "X-Aux-Date",
+         "Tue, 24 Mar 2026 03:00:00 GMT"
+        ],
+        [
+         "X-Signature",
+         "Signature keyId=\"{api_key}\",algorithm=\"hmac-sha256\",headers=\"(request-target) x-aux-date\",signature=\"7ip%2BCjhDxUbeNNwpbD34QC45FY1rKsfrpM9VV2Z4xQ0%3D\",nonce=\"0000000000004000800000000000002b\""
+        ],
+        [
+         "version",
+         "2026-07-23"
+        ]
+       ]
+      },
+      {
+       "method": "GET",
+       "url": "https://sb-openapi.dnse.com.vn/accounts/0000000001/executions/1005",
+       "query": [
+        "marketType=STOCK",
+        "orderCategory=NORMAL"
+       ],
+       "headers": [
+        [
+         "X-API-Key",
+         "{api_key}"
+        ],
+        [
+         "X-Aux-Date",
+         "Tue, 24 Mar 2026 03:00:00 GMT"
+        ],
+        [
+         "X-Signature",
+         "Signature keyId=\"{api_key}\",algorithm=\"hmac-sha256\",headers=\"(request-target) x-aux-date\",signature=\"joWdil8jX9GaxHLxOGgA1ELeTYai3NonH0HfM59QFLQ%3D\",nonce=\"0000000000004000800000000000002c\""
+        ],
+        [
+         "version",
+         "2026-07-23"
+        ]
+       ]
+      },
+      {
+       "method": "GET",
+       "url": "https://sb-openapi.dnse.com.vn/accounts/0000000001/executions/1006",
+       "query": [
+        "marketType=STOCK",
+        "orderCategory=NORMAL"
+       ],
+       "headers": [
+        [
+         "X-API-Key",
+         "{api_key}"
+        ],
+        [
+         "X-Aux-Date",
+         "Tue, 24 Mar 2026 03:00:00 GMT"
+        ],
+        [
+         "X-Signature",
+         "Signature keyId=\"{api_key}\",algorithm=\"hmac-sha256\",headers=\"(request-target) x-aux-date\",signature=\"iJY%2BrRb3QqFJlcgk%2FKMaxawhxdp0oX%2FD6mx4sWf4qsY%3D\",nonce=\"0000000000004000800000000000002d\""
+        ],
+        [
+         "version",
+         "2026-07-23"
+        ]
+       ]
+      },
+      {
+       "method": "GET",
+       "url": "https://sb-openapi.dnse.com.vn/accounts/0000000001/executions/1007",
+       "query": [
+        "marketType=STOCK",
+        "orderCategory=NORMAL"
+       ],
+       "headers": [
+        [
+         "X-API-Key",
+         "{api_key}"
+        ],
+        [
+         "X-Aux-Date",
+         "Tue, 24 Mar 2026 03:00:00 GMT"
+        ],
+        [
+         "X-Signature",
+         "Signature keyId=\"{api_key}\",algorithm=\"hmac-sha256\",headers=\"(request-target) x-aux-date\",signature=\"v0rtooUpxIgLqA%2BT%2Fm2L6zDcaubPswrtM0XFcsQQVMs%3D\",nonce=\"0000000000004000800000000000002e\""
+        ],
+        [
+         "version",
+         "2026-07-23"
+        ]
+       ]
+      }
+     ]
+    },
+    {
+     "step": "fills",
+     "ended": "ok",
+     "requests": [
+      {
+       "method": "GET",
+       "url": "https://sb-openapi.dnse.com.vn/accounts/0000000001/orders",
+       "query": [
+        "marketType=STOCK",
+        "orderCategory=NORMAL",
+        "pageIndex=0",
+        "pageSize=100"
+       ],
+       "headers": [
+        [
+         "X-API-Key",
+         "{api_key}"
+        ],
+        [
+         "X-Aux-Date",
+         "Tue, 24 Mar 2026 03:00:00 GMT"
+        ],
+        [
+         "X-Signature",
+         "Signature keyId=\"{api_key}\",algorithm=\"hmac-sha256\",headers=\"(request-target) x-aux-date\",signature=\"Or9CgLbyVoaMCOAug0Jh50tXD8O7MpSYeKgrW4XWD%2F4%3D\",nonce=\"0000000000004000800000000000002f\""
+        ],
+        [
+         "version",
+         "2026-07-23"
+        ]
+       ]
+      },
+      {
+       "method": "GET",
+       "url": "https://sb-openapi.dnse.com.vn/accounts/0000000001/executions/1005",
+       "query": [
+        "marketType=STOCK",
+        "orderCategory=NORMAL"
+       ],
+       "headers": [
+        [
+         "X-API-Key",
+         "{api_key}"
+        ],
+        [
+         "X-Aux-Date",
+         "Tue, 24 Mar 2026 03:00:00 GMT"
+        ],
+        [
+         "X-Signature",
+         "Signature keyId=\"{api_key}\",algorithm=\"hmac-sha256\",headers=\"(request-target) x-aux-date\",signature=\"ddyN6hRNvMcj5m5AtWeFwu5JkgFOXxTZwuAiW7V%2B5XU%3D\",nonce=\"00000000000040008000000000000030\""
+        ],
+        [
+         "version",
+         "2026-07-23"
+        ]
+       ]
+      },
+      {
+       "method": "GET",
+       "url": "https://sb-openapi.dnse.com.vn/accounts/0000000001/executions/1006",
+       "query": [
+        "marketType=STOCK",
+        "orderCategory=NORMAL"
+       ],
+       "headers": [
+        [
+         "X-API-Key",
+         "{api_key}"
+        ],
+        [
+         "X-Aux-Date",
+         "Tue, 24 Mar 2026 03:00:00 GMT"
+        ],
+        [
+         "X-Signature",
+         "Signature keyId=\"{api_key}\",algorithm=\"hmac-sha256\",headers=\"(request-target) x-aux-date\",signature=\"4SLuwkXesnP4XF%2FkSf0LmNf56RjvPqLtAKENg3KhqIc%3D\",nonce=\"00000000000040008000000000000031\""
+        ],
+        [
+         "version",
+         "2026-07-23"
+        ]
+       ]
+      },
+      {
+       "method": "GET",
+       "url": "https://sb-openapi.dnse.com.vn/accounts/0000000001/executions/1007",
+       "query": [
+        "marketType=STOCK",
+        "orderCategory=NORMAL"
+       ],
+       "headers": [
+        [
+         "X-API-Key",
+         "{api_key}"
+        ],
+        [
+         "X-Aux-Date",
+         "Tue, 24 Mar 2026 03:00:00 GMT"
+        ],
+        [
+         "X-Signature",
+         "Signature keyId=\"{api_key}\",algorithm=\"hmac-sha256\",headers=\"(request-target) x-aux-date\",signature=\"kFXMdpk7R%2BKg4JIo6J9p1ZLjkqJIzcTZuj84u565DSE%3D\",nonce=\"00000000000040008000000000000032\""
+        ],
+        [
+         "version",
+         "2026-07-23"
+        ]
+       ]
+      }
+     ]
+    },
+    {
+     "step": "fills",
+     "ended": "ok",
+     "requests": [
+      {
+       "method": "GET",
+       "url": "https://sb-openapi.dnse.com.vn/accounts/0000000001/orders",
+       "query": [
+        "marketType=STOCK",
+        "orderCategory=NORMAL",
+        "pageIndex=0",
+        "pageSize=100"
+       ],
+       "headers": [
+        [
+         "X-API-Key",
+         "{api_key}"
+        ],
+        [
+         "X-Aux-Date",
+         "Tue, 24 Mar 2026 03:00:00 GMT"
+        ],
+        [
+         "X-Signature",
+         "Signature keyId=\"{api_key}\",algorithm=\"hmac-sha256\",headers=\"(request-target) x-aux-date\",signature=\"Lbenzmrin9LNsBeHwKkkPM7sE%2BPvm9PfQjpRtWGRdcg%3D\",nonce=\"00000000000040008000000000000033\""
+        ],
+        [
+         "version",
+         "2026-07-23"
+        ]
+       ]
+      },
+      {
+       "method": "GET",
+       "url": "https://sb-openapi.dnse.com.vn/accounts/0000000001/executions/1005",
+       "query": [
+        "marketType=STOCK",
+        "orderCategory=NORMAL"
+       ],
+       "headers": [
+        [
+         "X-API-Key",
+         "{api_key}"
+        ],
+        [
+         "X-Aux-Date",
+         "Tue, 24 Mar 2026 03:00:00 GMT"
+        ],
+        [
+         "X-Signature",
+         "Signature keyId=\"{api_key}\",algorithm=\"hmac-sha256\",headers=\"(request-target) x-aux-date\",signature=\"MJxuluXGlfwJE5txV8cIrtLNYCY%2BSZChTO%2FTMGJFt%2FE%3D\",nonce=\"00000000000040008000000000000034\""
+        ],
+        [
+         "version",
+         "2026-07-23"
+        ]
+       ]
+      },
+      {
+       "method": "GET",
+       "url": "https://sb-openapi.dnse.com.vn/accounts/0000000001/executions/1006",
+       "query": [
+        "marketType=STOCK",
+        "orderCategory=NORMAL"
+       ],
+       "headers": [
+        [
+         "X-API-Key",
+         "{api_key}"
+        ],
+        [
+         "X-Aux-Date",
+         "Tue, 24 Mar 2026 03:00:00 GMT"
+        ],
+        [
+         "X-Signature",
+         "Signature keyId=\"{api_key}\",algorithm=\"hmac-sha256\",headers=\"(request-target) x-aux-date\",signature=\"zzzt4wlZ%2FQdW4cGzvKq%2FuOdnxIQeuV%2BdXnts311EpnM%3D\",nonce=\"00000000000040008000000000000035\""
+        ],
+        [
+         "version",
+         "2026-07-23"
+        ]
+       ]
+      },
+      {
+       "method": "GET",
+       "url": "https://sb-openapi.dnse.com.vn/accounts/0000000001/executions/1007",
+       "query": [
+        "marketType=STOCK",
+        "orderCategory=NORMAL"
+       ],
+       "headers": [
+        [
+         "X-API-Key",
+         "{api_key}"
+        ],
+        [
+         "X-Aux-Date",
+         "Tue, 24 Mar 2026 03:00:00 GMT"
+        ],
+        [
+         "X-Signature",
+         "Signature keyId=\"{api_key}\",algorithm=\"hmac-sha256\",headers=\"(request-target) x-aux-date\",signature=\"2t9h%2Bi%2BMepA8rBJHLQ4MgwYGpF33wY0qnP1MFRs3r10%3D\",nonce=\"00000000000040008000000000000036\""
+        ],
+        [
+         "version",
+         "2026-07-23"
+        ]
+       ]
+      }
+     ]
+    },
+    {
+     "step": "fills",
+     "ended": "ok",
+     "requests": [
+      {
+       "method": "GET",
+       "url": "https://sb-openapi.dnse.com.vn/accounts/0000000001/orders",
+       "query": [
+        "marketType=STOCK",
+        "orderCategory=NORMAL",
+        "pageIndex=0",
+        "pageSize=100"
+       ],
+       "headers": [
+        [
+         "X-API-Key",
+         "{api_key}"
+        ],
+        [
+         "X-Aux-Date",
+         "Tue, 24 Mar 2026 03:00:00 GMT"
+        ],
+        [
+         "X-Signature",
+         "Signature keyId=\"{api_key}\",algorithm=\"hmac-sha256\",headers=\"(request-target) x-aux-date\",signature=\"8DEy4CzVjKEnxGjXnOi%2BxJMHOhdvshXwIM0BXf8GgUw%3D\",nonce=\"00000000000040008000000000000037\""
+        ],
+        [
+         "version",
+         "2026-07-23"
+        ]
+       ]
+      },
+      {
+       "method": "GET",
+       "url": "https://sb-openapi.dnse.com.vn/accounts/0000000001/executions/1005",
+       "query": [
+        "marketType=STOCK",
+        "orderCategory=NORMAL"
+       ],
+       "headers": [
+        [
+         "X-API-Key",
+         "{api_key}"
+        ],
+        [
+         "X-Aux-Date",
+         "Tue, 24 Mar 2026 03:00:00 GMT"
+        ],
+        [
+         "X-Signature",
+         "Signature keyId=\"{api_key}\",algorithm=\"hmac-sha256\",headers=\"(request-target) x-aux-date\",signature=\"iJagrnssO0WqaJNEJsaVgYEiZyEINkuiel%2FCv31Uzgk%3D\",nonce=\"00000000000040008000000000000038\""
+        ],
+        [
+         "version",
+         "2026-07-23"
+        ]
+       ]
+      },
+      {
+       "method": "GET",
+       "url": "https://sb-openapi.dnse.com.vn/accounts/0000000001/executions/1006",
+       "query": [
+        "marketType=STOCK",
+        "orderCategory=NORMAL"
+       ],
+       "headers": [
+        [
+         "X-API-Key",
+         "{api_key}"
+        ],
+        [
+         "X-Aux-Date",
+         "Tue, 24 Mar 2026 03:00:00 GMT"
+        ],
+        [
+         "X-Signature",
+         "Signature keyId=\"{api_key}\",algorithm=\"hmac-sha256\",headers=\"(request-target) x-aux-date\",signature=\"WidPpj47lQIpU5mCQ4QIZEQ5eGjoFghiMdzvdprJzus%3D\",nonce=\"00000000000040008000000000000039\""
+        ],
+        [
+         "version",
+         "2026-07-23"
+        ]
+       ]
+      },
+      {
+       "method": "GET",
+       "url": "https://sb-openapi.dnse.com.vn/accounts/0000000001/executions/1007",
+       "query": [
+        "marketType=STOCK",
+        "orderCategory=NORMAL"
+       ],
+       "headers": [
+        [
+         "X-API-Key",
+         "{api_key}"
+        ],
+        [
+         "X-Aux-Date",
+         "Tue, 24 Mar 2026 03:00:00 GMT"
+        ],
+        [
+         "X-Signature",
+         "Signature keyId=\"{api_key}\",algorithm=\"hmac-sha256\",headers=\"(request-target) x-aux-date\",signature=\"eHTFmT%2B5sWLroOdj91vvQtUKEhPgZ%2FUndoMVx4Yz5dQ%3D\",nonce=\"0000000000004000800000000000003a\""
+        ],
+        [
+         "version",
+         "2026-07-23"
+        ]
+       ]
+      }
+     ]
+    },
+    {
+     "step": "cancel a filled order",
+     "ended": "ORDER_UNKNOWN",
+     "requests": [
+      {
+       "method": "GET",
+       "url": "https://sb-openapi.dnse.com.vn/accounts/0000000001/orders/1005",
+       "query": [
+        "marketType=STOCK",
+        "orderCategory=NORMAL"
+       ],
+       "headers": [
+        [
+         "X-API-Key",
+         "{api_key}"
+        ],
+        [
+         "X-Aux-Date",
+         "Tue, 24 Mar 2026 03:00:00 GMT"
+        ],
+        [
+         "X-Signature",
+         "Signature keyId=\"{api_key}\",algorithm=\"hmac-sha256\",headers=\"(request-target) x-aux-date\",signature=\"OcGelDFGWJt%2FNLvBim%2B3WZSOW%2BjWVMOGUWp0LoHjTQ4%3D\",nonce=\"0000000000004000800000000000003b\""
+        ],
+        [
+         "version",
+         "2026-07-23"
+        ]
+       ]
+      }
+     ]
+    },
+    {
+     "step": "find an order",
+     "ended": "ok",
+     "requests": [
+      {
+       "method": "GET",
+       "url": "https://sb-openapi.dnse.com.vn/accounts/0000000001/orders",
+       "query": [
+        "marketType=STOCK",
+        "orderCategory=NORMAL",
+        "pageIndex=0",
+        "pageSize=100"
+       ],
+       "headers": [
+        [
+         "X-API-Key",
+         "{api_key}"
+        ],
+        [
+         "X-Aux-Date",
+         "Tue, 24 Mar 2026 03:00:00 GMT"
+        ],
+        [
+         "X-Signature",
+         "Signature keyId=\"{api_key}\",algorithm=\"hmac-sha256\",headers=\"(request-target) x-aux-date\",signature=\"Qrg9dlY887PTV8gsHTwD2eC0sSQMkhoEVlgjGrSOLAA%3D\",nonce=\"0000000000004000800000000000003c\""
+        ],
+        [
+         "version",
+         "2026-07-23"
+        ]
+       ]
+      }
+     ]
+    },
+    {
+     "step": "next process: sign in",
+     "ended": "ok",
+     "requests": [
+      {
+       "method": "GET",
+       "url": "https://sb-openapi.dnse.com.vn/accounts",
+       "query": [],
+       "headers": [
+        [
+         "X-API-Key",
+         "{api_key}"
+        ],
+        [
+         "X-Aux-Date",
+         "Tue, 24 Mar 2026 03:00:00 GMT"
+        ],
+        [
+         "X-Signature",
+         "Signature keyId=\"{api_key}\",algorithm=\"hmac-sha256\",headers=\"(request-target) x-aux-date\",signature=\"5hbzGaypIesS7rZIU7O2OTNdBc%2FGMXjss18X%2BNkFgzk%3D\",nonce=\"0000000000004000800000000000004a\""
+        ],
+        [
+         "version",
+         "2026-07-23"
+        ]
+       ]
+      },
+      {
+       "method": "POST",
+       "url": "https://sb-openapi.dnse.com.vn/registration/send-email-otp",
+       "query": [],
+       "headers": [
+        [
+         "Content-Length",
+         "0"
+        ],
+        [
+         "X-API-Key",
+         "{api_key}"
+        ],
+        [
+         "X-Aux-Date",
+         "Tue, 24 Mar 2026 03:00:00 GMT"
+        ],
+        [
+         "X-Signature",
+         "Signature keyId=\"{api_key}\",algorithm=\"hmac-sha256\",headers=\"(request-target) x-aux-date\",signature=\"bOGnE9hoWD9GqrMaw4fdLLafHyDBf8RzwaFmj7dQ%2B4Y%3D\",nonce=\"0000000000004000800000000000004b\""
+        ],
+        [
+         "version",
+         "2026-07-23"
+        ]
+       ]
+      },
+      {
+       "method": "POST",
+       "url": "https://sb-openapi.dnse.com.vn/registration/trading-token",
+       "query": [],
+       "headers": [
+        [
+         "X-API-Key",
+         "{api_key}"
+        ],
+        [
+         "X-Aux-Date",
+         "Tue, 24 Mar 2026 03:00:00 GMT"
+        ],
+        [
+         "X-Signature",
+         "Signature keyId=\"{api_key}\",algorithm=\"hmac-sha256\",headers=\"(request-target) x-aux-date\",signature=\"QBMlktNMVnDzEyUKU5XHVsj87drLnOBOkNvxcTFfr40%3D\",nonce=\"0000000000004000800000000000004c\""
+        ],
+        [
+         "version",
+         "2026-07-23"
+        ],
+        [
+         "Content-Length",
+         "43"
+        ],
+        [
+         "Content-Type",
+         "application/json"
+        ]
+       ],
+       "body": "{\"otpType\":\"email_otp\",\"passcode\":\"123456\"}"
+      }
+     ]
+    },
+    {
+     "step": "next process: open orders",
+     "ended": "ok",
+     "requests": [
+      {
+       "method": "GET",
+       "url": "https://sb-openapi.dnse.com.vn/accounts/0000000001/orders",
+       "query": [
+        "marketType=STOCK",
+        "orderCategory=NORMAL",
+        "pageIndex=0",
+        "pageSize=100"
+       ],
+       "headers": [
+        [
+         "X-API-Key",
+         "{api_key}"
+        ],
+        [
+         "X-Aux-Date",
+         "Tue, 24 Mar 2026 03:00:00 GMT"
+        ],
+        [
+         "X-Signature",
+         "Signature keyId=\"{api_key}\",algorithm=\"hmac-sha256\",headers=\"(request-target) x-aux-date\",signature=\"tgsAsq%2B5lVjMndzZmMQqyUKE49kPrzG8274nXpn00go%3D\",nonce=\"0000000000004000800000000000004d\""
+        ],
+        [
+         "version",
+         "2026-07-23"
+        ]
+       ]
+      }
+     ]
+    },
+    {
+     "step": "next process: cancel",
+     "ended": "ok",
+     "requests": [
+      {
+       "method": "GET",
+       "url": "https://sb-openapi.dnse.com.vn/accounts/0000000001/orders/1001",
+       "query": [
+        "marketType=STOCK",
+        "orderCategory=NORMAL"
+       ],
+       "headers": [
+        [
+         "X-API-Key",
+         "{api_key}"
+        ],
+        [
+         "X-Aux-Date",
+         "Tue, 24 Mar 2026 03:00:00 GMT"
+        ],
+        [
+         "X-Signature",
+         "Signature keyId=\"{api_key}\",algorithm=\"hmac-sha256\",headers=\"(request-target) x-aux-date\",signature=\"d60DB2DQnzbY%2BkwaJv5Zlhbk980mCd9JaX%2BFEiupqgw%3D\",nonce=\"0000000000004000800000000000004e\""
+        ],
+        [
+         "version",
+         "2026-07-23"
+        ]
+       ]
+      },
+      {
+       "method": "DELETE",
+       "url": "https://sb-openapi.dnse.com.vn/accounts/0000000001/orders/1001",
+       "query": [
+        "marketType=STOCK",
+        "orderCategory=NORMAL"
+       ],
+       "headers": [
+        [
+         "X-API-Key",
+         "{api_key}"
+        ],
+        [
+         "X-Aux-Date",
+         "Tue, 24 Mar 2026 03:00:00 GMT"
+        ],
+        [
+         "X-Signature",
+         "Signature keyId=\"{api_key}\",algorithm=\"hmac-sha256\",headers=\"(request-target) x-aux-date\",signature=\"pHWXPnltUjY%2BMnt6EDhRY7LlXQrnu46Df0m7%2Fml985Y%3D\",nonce=\"0000000000004000800000000000004f\""
+        ],
+        [
+         "version",
+         "2026-07-23"
+        ],
+        [
+         "trading-token",
+         "TOKEN-PLACEHOLDER-NOT-A-SECRET"
+        ]
+       ]
+      }
+     ]
+    },
+    {
+     "step": "next process: cancel a filled order",
+     "ended": "ORDER_UNKNOWN",
+     "requests": [
+      {
+       "method": "GET",
+       "url": "https://sb-openapi.dnse.com.vn/accounts/0000000001/orders/1003",
+       "query": [
+        "marketType=STOCK",
+        "orderCategory=NORMAL"
+       ],
+       "headers": [
+        [
+         "X-API-Key",
+         "{api_key}"
+        ],
+        [
+         "X-Aux-Date",
+         "Tue, 24 Mar 2026 03:00:00 GMT"
+        ],
+        [
+         "X-Signature",
+         "Signature keyId=\"{api_key}\",algorithm=\"hmac-sha256\",headers=\"(request-target) x-aux-date\",signature=\"s1hWJgerBL7Qd42bpyMSI%2FaT5nZGH%2FmVlIsXcbON3FQ%3D\",nonce=\"00000000000040008000000000000050\""
+        ],
+        [
+         "version",
+         "2026-07-23"
+        ]
+       ]
+      }
+     ]
+    },
+    {
+     "step": "next process: fills",
+     "ended": "ok",
+     "requests": [
+      {
+       "method": "GET",
+       "url": "https://sb-openapi.dnse.com.vn/accounts/0000000001/orders",
+       "query": [
+        "marketType=STOCK",
+        "orderCategory=NORMAL",
+        "pageIndex=0",
+        "pageSize=100"
+       ],
+       "headers": [
+        [
+         "X-API-Key",
+         "{api_key}"
+        ],
+        [
+         "X-Aux-Date",
+         "Tue, 24 Mar 2026 03:00:00 GMT"
+        ],
+        [
+         "X-Signature",
+         "Signature keyId=\"{api_key}\",algorithm=\"hmac-sha256\",headers=\"(request-target) x-aux-date\",signature=\"%2BYaYvukT8treygUdXPNDckYnw5mtN18Pse3UEAvxx04%3D\",nonce=\"00000000000040008000000000000051\""
+        ],
+        [
+         "version",
+         "2026-07-23"
+        ]
+       ]
+      },
+      {
+       "method": "GET",
+       "url": "https://sb-openapi.dnse.com.vn/accounts/0000000001/executions/1003",
+       "query": [
+        "marketType=STOCK",
+        "orderCategory=NORMAL"
+       ],
+       "headers": [
+        [
+         "X-API-Key",
+         "{api_key}"
+        ],
+        [
+         "X-Aux-Date",
+         "Tue, 24 Mar 2026 03:00:00 GMT"
+        ],
+        [
+         "X-Signature",
+         "Signature keyId=\"{api_key}\",algorithm=\"hmac-sha256\",headers=\"(request-target) x-aux-date\",signature=\"6EsIWB%2FsTITI08CpM16%2BXx7QWTIh9saC0XHNBadAzU4%3D\",nonce=\"00000000000040008000000000000052\""
+        ],
+        [
+         "version",
+         "2026-07-23"
+        ]
+       ]
+      }
+     ]
+    },
+    {
+     "step": "find an order",
+     "ended": "ok",
+     "requests": [
+      {
+       "method": "GET",
+       "url": "https://sb-openapi.dnse.com.vn/accounts/0000000001/orders",
+       "query": [
+        "marketType=STOCK",
+        "orderCategory=NORMAL",
+        "pageIndex=0",
+        "pageSize=100"
+       ],
+       "headers": [
+        [
+         "X-API-Key",
+         "{api_key}"
+        ],
+        [
+         "X-Aux-Date",
+         "Tue, 24 Mar 2026 03:00:00 GMT"
+        ],
+        [
+         "X-Signature",
+         "Signature keyId=\"{api_key}\",algorithm=\"hmac-sha256\",headers=\"(request-target) x-aux-date\",signature=\"GaGTXejcdPuleTSZsYWA8r8rrqYZapXCfQwef5CjwtE%3D\",nonce=\"00000000000040008000000000000053\""
+        ],
+        [
+         "version",
+         "2026-07-23"
+        ]
+       ]
+      }
+     ]
+    },
+    {
+     "step": "rate_limited: order",
+     "ended": "CONNECTOR_RATE_LIMITED",
+     "requests": [
+      {
+       "method": "GET",
+       "url": "https://sb-openapi.dnse.com.vn/market/instruments",
+       "query": [
+        "symbol=ACB",
+        "limit=100",
+        "page=1"
+       ],
+       "headers": [
+        [
+         "X-API-Key",
+         "{api_key}"
+        ],
+        [
+         "X-Aux-Date",
+         "Tue, 24 Mar 2026 03:00:00 GMT"
+        ],
+        [
+         "X-Signature",
+         "Signature keyId=\"{api_key}\",algorithm=\"hmac-sha256\",headers=\"(request-target) x-aux-date\",signature=\"lOdX8rNC6YswDcCvHKPzStukOcCcwNbsLmEdRAASRPI%3D\",nonce=\"00000000000040008000000000000057\""
+        ],
+        [
+         "version",
+         "2026-07-23"
+        ]
+       ]
+      }
+     ]
+    },
+    {
+     "step": "rate_limited: open orders",
+     "ended": "ok",
+     "requests": [
+      {
+       "method": "GET",
+       "url": "https://sb-openapi.dnse.com.vn/accounts/0000000001/orders",
+       "query": [
+        "marketType=STOCK",
+        "orderCategory=NORMAL",
+        "pageIndex=0",
+        "pageSize=100"
+       ],
+       "headers": [
+        [
+         "X-API-Key",
+         "{api_key}"
+        ],
+        [
+         "X-Aux-Date",
+         "Tue, 24 Mar 2026 03:00:00 GMT"
+        ],
+        [
+         "X-Signature",
+         "Signature keyId=\"{api_key}\",algorithm=\"hmac-sha256\",headers=\"(request-target) x-aux-date\",signature=\"TR9tHPPLZW6zwL2Hx0Ads0c78LzjpM1rKGb2iJCtpQg%3D\",nonce=\"00000000000040008000000000000058\""
+        ],
+        [
+         "version",
+         "2026-07-23"
+        ]
+       ]
+      }
+     ]
+    },
+    {
+     "step": "rate_limited: the same order",
+     "ended": "ok",
+     "requests": [
+      {
+       "method": "GET",
+       "url": "https://sb-openapi.dnse.com.vn/market/instruments",
+       "query": [
+        "symbol=ACB",
+        "limit=100",
+        "page=1"
+       ],
+       "headers": [
+        [
+         "X-API-Key",
+         "{api_key}"
+        ],
+        [
+         "X-Aux-Date",
+         "Tue, 24 Mar 2026 03:00:00 GMT"
+        ],
+        [
+         "X-Signature",
+         "Signature keyId=\"{api_key}\",algorithm=\"hmac-sha256\",headers=\"(request-target) x-aux-date\",signature=\"llFmT8we7aW%2FS3C7fRkn6ifiJXXp9ukP%2FWWlbDxXvpw%3D\",nonce=\"00000000000040008000000000000059\""
+        ],
+        [
+         "version",
+         "2026-07-23"
+        ]
+       ]
+      },
+      {
+       "method": "GET",
+       "url": "https://sb-openapi.dnse.com.vn/price/ACB/secdef",
+       "query": [
+        "boardId=G1"
+       ],
+       "headers": [
+        [
+         "X-API-Key",
+         "{api_key}"
+        ],
+        [
+         "X-Aux-Date",
+         "Tue, 24 Mar 2026 03:00:00 GMT"
+        ],
+        [
+         "X-Signature",
+         "Signature keyId=\"{api_key}\",algorithm=\"hmac-sha256\",headers=\"(request-target) x-aux-date\",signature=\"0KEqkEl5mcRFef6l2cpaIp1N9fbDjnI2VKyiMsGRokw%3D\",nonce=\"0000000000004000800000000000005a\""
+        ],
+        [
+         "version",
+         "2026-07-23"
+        ]
+       ]
+      },
+      {
+       "method": "GET",
+       "url": "https://sb-openapi.dnse.com.vn/accounts/0000000001/loan-packages",
+       "query": [
+        "marketType=STOCK",
+        "symbol=ACB"
+       ],
+       "headers": [
+        [
+         "X-API-Key",
+         "{api_key}"
+        ],
+        [
+         "X-Aux-Date",
+         "Tue, 24 Mar 2026 03:00:00 GMT"
+        ],
+        [
+         "X-Signature",
+         "Signature keyId=\"{api_key}\",algorithm=\"hmac-sha256\",headers=\"(request-target) x-aux-date\",signature=\"SQ%2Fszdl6XXrBC0bTek5y5n41vRwW9urr0%2BLukpluClg%3D\",nonce=\"0000000000004000800000000000005b\""
+        ],
+        [
+         "version",
+         "2026-07-23"
+        ]
+       ]
+      },
+      {
+       "method": "POST",
+       "url": "https://sb-openapi.dnse.com.vn/accounts/0000000001/orders",
+       "query": [
+        "marketType=STOCK",
+        "orderCategory=NORMAL"
+       ],
+       "headers": [
+        [
+         "X-API-Key",
+         "{api_key}"
+        ],
+        [
+         "X-Aux-Date",
+         "Tue, 24 Mar 2026 03:00:00 GMT"
+        ],
+        [
+         "X-Signature",
+         "Signature keyId=\"{api_key}\",algorithm=\"hmac-sha256\",headers=\"(request-target) x-aux-date\",signature=\"Q7Y%2B7zsurHain4rswv5y0%2BGarW%2Fi37j0Ad5XLtooq1w%3D\",nonce=\"0000000000004000800000000000005c\""
+        ],
+        [
+         "version",
+         "2026-07-23"
+        ],
+        [
+         "trading-token",
+         "TOKEN-PLACEHOLDER-NOT-A-SECRET"
+        ],
+        [
+         "Content-Length",
+         "95"
+        ],
+        [
+         "Content-Type",
+         "application/json"
+        ]
+       ],
+       "body": "{\"symbol\":\"ACB\",\"side\":\"NB\",\"orderType\":\"LO\",\"price\":25000,\"quantity\":100,\"loanPackageId\":5757}"
+      }
+     ]
+    },
+    {
+     "step": "unavailable: order",
+     "ended": "VENUE_UNAVAILABLE",
+     "requests": [
+      {
+       "method": "GET",
+       "url": "https://sb-openapi.dnse.com.vn/market/instruments",
+       "query": [
+        "symbol=ACB",
+        "limit=100",
+        "page=1"
+       ],
+       "headers": [
+        [
+         "X-API-Key",
+         "{api_key}"
+        ],
+        [
+         "X-Aux-Date",
+         "Tue, 24 Mar 2026 03:00:00 GMT"
+        ],
+        [
+         "X-Signature",
+         "Signature keyId=\"{api_key}\",algorithm=\"hmac-sha256\",headers=\"(request-target) x-aux-date\",signature=\"ym6W7vhnwJ4iqR1xU1iGlZm%2F%2Fc9%2B%2BZ2Oszm%2FdOHZBKY%3D\",nonce=\"00000000000040008000000000000060\""
+        ],
+        [
+         "version",
+         "2026-07-23"
+        ]
+       ]
+      }
+     ]
+    },
+    {
+     "step": "unavailable: open orders",
+     "ended": "ok",
+     "requests": [
+      {
+       "method": "GET",
+       "url": "https://sb-openapi.dnse.com.vn/accounts/0000000001/orders",
+       "query": [
+        "marketType=STOCK",
+        "orderCategory=NORMAL",
+        "pageIndex=0",
+        "pageSize=100"
+       ],
+       "headers": [
+        [
+         "X-API-Key",
+         "{api_key}"
+        ],
+        [
+         "X-Aux-Date",
+         "Tue, 24 Mar 2026 03:00:00 GMT"
+        ],
+        [
+         "X-Signature",
+         "Signature keyId=\"{api_key}\",algorithm=\"hmac-sha256\",headers=\"(request-target) x-aux-date\",signature=\"qucxsDJL5%2FrKotbB%2FxVevc5E2fymRGiFiDJS40pBQic%3D\",nonce=\"00000000000040008000000000000061\""
+        ],
+        [
+         "version",
+         "2026-07-23"
+        ]
+       ]
+      }
+     ]
+    },
+    {
+     "step": "unavailable: the same order",
+     "ended": "ok",
+     "requests": [
+      {
+       "method": "GET",
+       "url": "https://sb-openapi.dnse.com.vn/market/instruments",
+       "query": [
+        "symbol=ACB",
+        "limit=100",
+        "page=1"
+       ],
+       "headers": [
+        [
+         "X-API-Key",
+         "{api_key}"
+        ],
+        [
+         "X-Aux-Date",
+         "Tue, 24 Mar 2026 03:00:00 GMT"
+        ],
+        [
+         "X-Signature",
+         "Signature keyId=\"{api_key}\",algorithm=\"hmac-sha256\",headers=\"(request-target) x-aux-date\",signature=\"6MinJNbuM3MlLOiXpH0tskqBpBiGR0KfTENS0l4YNSc%3D\",nonce=\"00000000000040008000000000000062\""
+        ],
+        [
+         "version",
+         "2026-07-23"
+        ]
+       ]
+      },
+      {
+       "method": "GET",
+       "url": "https://sb-openapi.dnse.com.vn/price/ACB/secdef",
+       "query": [
+        "boardId=G1"
+       ],
+       "headers": [
+        [
+         "X-API-Key",
+         "{api_key}"
+        ],
+        [
+         "X-Aux-Date",
+         "Tue, 24 Mar 2026 03:00:00 GMT"
+        ],
+        [
+         "X-Signature",
+         "Signature keyId=\"{api_key}\",algorithm=\"hmac-sha256\",headers=\"(request-target) x-aux-date\",signature=\"guqY%2FcxRVul3z6g3xqxNvuPknZtZHXYldKpEpDUO3jU%3D\",nonce=\"00000000000040008000000000000063\""
+        ],
+        [
+         "version",
+         "2026-07-23"
+        ]
+       ]
+      },
+      {
+       "method": "GET",
+       "url": "https://sb-openapi.dnse.com.vn/accounts/0000000001/loan-packages",
+       "query": [
+        "marketType=STOCK",
+        "symbol=ACB"
+       ],
+       "headers": [
+        [
+         "X-API-Key",
+         "{api_key}"
+        ],
+        [
+         "X-Aux-Date",
+         "Tue, 24 Mar 2026 03:00:00 GMT"
+        ],
+        [
+         "X-Signature",
+         "Signature keyId=\"{api_key}\",algorithm=\"hmac-sha256\",headers=\"(request-target) x-aux-date\",signature=\"WzSWXf7dIaa7L%2BKwVHHIduuAKm1QJlfxsYdGKU0r3wI%3D\",nonce=\"00000000000040008000000000000064\""
+        ],
+        [
+         "version",
+         "2026-07-23"
+        ]
+       ]
+      },
+      {
+       "method": "POST",
+       "url": "https://sb-openapi.dnse.com.vn/accounts/0000000001/orders",
+       "query": [
+        "marketType=STOCK",
+        "orderCategory=NORMAL"
+       ],
+       "headers": [
+        [
+         "X-API-Key",
+         "{api_key}"
+        ],
+        [
+         "X-Aux-Date",
+         "Tue, 24 Mar 2026 03:00:00 GMT"
+        ],
+        [
+         "X-Signature",
+         "Signature keyId=\"{api_key}\",algorithm=\"hmac-sha256\",headers=\"(request-target) x-aux-date\",signature=\"zYJAz%2FBfFyvV9BfsRgTBJjJb0EwJ7vRugg2J%2BCtWbBY%3D\",nonce=\"00000000000040008000000000000065\""
+        ],
+        [
+         "version",
+         "2026-07-23"
+        ],
+        [
+         "trading-token",
+         "TOKEN-PLACEHOLDER-NOT-A-SECRET"
+        ],
+        [
+         "Content-Length",
+         "95"
+        ],
+        [
+         "Content-Type",
+         "application/json"
+        ]
+       ],
+       "body": "{\"symbol\":\"ACB\",\"side\":\"NB\",\"orderType\":\"LO\",\"price\":25000,\"quantity\":100,\"loanPackageId\":5757}"
+      }
+     ]
+    },
+    {
+     "step": "rejected: order",
+     "ended": "ORDER_REJECTED",
+     "requests": [
+      {
+       "method": "GET",
+       "url": "https://sb-openapi.dnse.com.vn/market/instruments",
+       "query": [
+        "symbol=ACB",
+        "limit=100",
+        "page=1"
+       ],
+       "headers": [
+        [
+         "X-API-Key",
+         "{api_key}"
+        ],
+        [
+         "X-Aux-Date",
+         "Tue, 24 Mar 2026 03:00:00 GMT"
+        ],
+        [
+         "X-Signature",
+         "Signature keyId=\"{api_key}\",algorithm=\"hmac-sha256\",headers=\"(request-target) x-aux-date\",signature=\"ci1jgKLPIM4yH%2FwC%2BCp3Sgdy1E%2BRv5uSAfrhV%2FUAP68%3D\",nonce=\"00000000000040008000000000000069\""
+        ],
+        [
+         "version",
+         "2026-07-23"
+        ]
+       ]
+      },
+      {
+       "method": "GET",
+       "url": "https://sb-openapi.dnse.com.vn/price/ACB/secdef",
+       "query": [
+        "boardId=G1"
+       ],
+       "headers": [
+        [
+         "X-API-Key",
+         "{api_key}"
+        ],
+        [
+         "X-Aux-Date",
+         "Tue, 24 Mar 2026 03:00:00 GMT"
+        ],
+        [
+         "X-Signature",
+         "Signature keyId=\"{api_key}\",algorithm=\"hmac-sha256\",headers=\"(request-target) x-aux-date\",signature=\"zYTws27O76MhWHKIuDae3vwbX60JprtLW0FuSTsJ%2FIc%3D\",nonce=\"0000000000004000800000000000006a\""
+        ],
+        [
+         "version",
+         "2026-07-23"
+        ]
+       ]
+      },
+      {
+       "method": "GET",
+       "url": "https://sb-openapi.dnse.com.vn/accounts/0000000001/loan-packages",
+       "query": [
+        "marketType=STOCK",
+        "symbol=ACB"
+       ],
+       "headers": [
+        [
+         "X-API-Key",
+         "{api_key}"
+        ],
+        [
+         "X-Aux-Date",
+         "Tue, 24 Mar 2026 03:00:00 GMT"
+        ],
+        [
+         "X-Signature",
+         "Signature keyId=\"{api_key}\",algorithm=\"hmac-sha256\",headers=\"(request-target) x-aux-date\",signature=\"O1JhKjkLQr71Sw8OzluMgAn40Q2GXHf0ivGR%2BPxSqWs%3D\",nonce=\"0000000000004000800000000000006b\""
+        ],
+        [
+         "version",
+         "2026-07-23"
+        ]
+       ]
+      },
+      {
+       "method": "POST",
+       "url": "https://sb-openapi.dnse.com.vn/accounts/0000000001/orders",
+       "query": [
+        "marketType=STOCK",
+        "orderCategory=NORMAL"
+       ],
+       "headers": [
+        [
+         "X-API-Key",
+         "{api_key}"
+        ],
+        [
+         "X-Aux-Date",
+         "Tue, 24 Mar 2026 03:00:00 GMT"
+        ],
+        [
+         "X-Signature",
+         "Signature keyId=\"{api_key}\",algorithm=\"hmac-sha256\",headers=\"(request-target) x-aux-date\",signature=\"GsJ8%2BfUZrT4ztFpISMjyJHRw7A8MW7cwAw2YoTOXJfs%3D\",nonce=\"0000000000004000800000000000006c\""
+        ],
+        [
+         "version",
+         "2026-07-23"
+        ],
+        [
+         "trading-token",
+         "TOKEN-PLACEHOLDER-NOT-A-SECRET"
+        ],
+        [
+         "Content-Length",
+         "95"
+        ],
+        [
+         "Content-Type",
+         "application/json"
+        ]
+       ],
+       "body": "{\"symbol\":\"ACB\",\"side\":\"NB\",\"orderType\":\"LO\",\"price\":25000,\"quantity\":100,\"loanPackageId\":5757}"
+      }
+     ]
+    },
+    {
+     "step": "rejected: open orders",
+     "ended": "ok",
+     "requests": [
+      {
+       "method": "GET",
+       "url": "https://sb-openapi.dnse.com.vn/accounts/0000000001/orders",
+       "query": [
+        "marketType=STOCK",
+        "orderCategory=NORMAL",
+        "pageIndex=0",
+        "pageSize=100"
+       ],
+       "headers": [
+        [
+         "X-API-Key",
+         "{api_key}"
+        ],
+        [
+         "X-Aux-Date",
+         "Tue, 24 Mar 2026 03:00:00 GMT"
+        ],
+        [
+         "X-Signature",
+         "Signature keyId=\"{api_key}\",algorithm=\"hmac-sha256\",headers=\"(request-target) x-aux-date\",signature=\"PmUJit1aAKO6wPKcmqDqP3qZXKHchX7mVEv21MQma%2FM%3D\",nonce=\"0000000000004000800000000000006d\""
+        ],
+        [
+         "version",
+         "2026-07-23"
+        ]
+       ]
+      }
+     ]
+    },
+    {
+     "step": "rejected: the same order",
+     "ended": "ok",
+     "requests": [
+      {
+       "method": "GET",
+       "url": "https://sb-openapi.dnse.com.vn/market/instruments",
+       "query": [
+        "symbol=ACB",
+        "limit=100",
+        "page=1"
+       ],
+       "headers": [
+        [
+         "X-API-Key",
+         "{api_key}"
+        ],
+        [
+         "X-Aux-Date",
+         "Tue, 24 Mar 2026 03:00:00 GMT"
+        ],
+        [
+         "X-Signature",
+         "Signature keyId=\"{api_key}\",algorithm=\"hmac-sha256\",headers=\"(request-target) x-aux-date\",signature=\"n2QdUxMwp1G4JkwCgYmhNOVyZP2BS%2Bn4%2FbOffQ7a9pc%3D\",nonce=\"0000000000004000800000000000006e\""
+        ],
+        [
+         "version",
+         "2026-07-23"
+        ]
+       ]
+      },
+      {
+       "method": "GET",
+       "url": "https://sb-openapi.dnse.com.vn/price/ACB/secdef",
+       "query": [
+        "boardId=G1"
+       ],
+       "headers": [
+        [
+         "X-API-Key",
+         "{api_key}"
+        ],
+        [
+         "X-Aux-Date",
+         "Tue, 24 Mar 2026 03:00:00 GMT"
+        ],
+        [
+         "X-Signature",
+         "Signature keyId=\"{api_key}\",algorithm=\"hmac-sha256\",headers=\"(request-target) x-aux-date\",signature=\"kK%2FM41dLNQzSRB0OwQrBvT4M%2F2%2F0A0GkWDTq3y8s2Pg%3D\",nonce=\"0000000000004000800000000000006f\""
+        ],
+        [
+         "version",
+         "2026-07-23"
+        ]
+       ]
+      },
+      {
+       "method": "POST",
+       "url": "https://sb-openapi.dnse.com.vn/accounts/0000000001/orders",
+       "query": [
+        "marketType=STOCK",
+        "orderCategory=NORMAL"
+       ],
+       "headers": [
+        [
+         "X-API-Key",
+         "{api_key}"
+        ],
+        [
+         "X-Aux-Date",
+         "Tue, 24 Mar 2026 03:00:00 GMT"
+        ],
+        [
+         "X-Signature",
+         "Signature keyId=\"{api_key}\",algorithm=\"hmac-sha256\",headers=\"(request-target) x-aux-date\",signature=\"PYP5eU5aCeWT0QBFHqXm8SznSVRhfp7%2ButSC8dGyHxM%3D\",nonce=\"00000000000040008000000000000070\""
+        ],
+        [
+         "version",
+         "2026-07-23"
+        ],
+        [
+         "trading-token",
+         "TOKEN-PLACEHOLDER-NOT-A-SECRET"
+        ],
+        [
+         "Content-Length",
+         "95"
+        ],
+        [
+         "Content-Type",
+         "application/json"
+        ]
+       ],
+       "body": "{\"symbol\":\"ACB\",\"side\":\"NB\",\"orderType\":\"LO\",\"price\":25000,\"quantity\":100,\"loanPackageId\":5757}"
+      }
+     ]
+    },
+    {
+     "step": "halted: order",
+     "ended": "CONNECTOR_HALTED",
+     "requests": [
+      {
+       "method": "GET",
+       "url": "https://sb-openapi.dnse.com.vn/market/instruments",
+       "query": [
+        "symbol=ACB",
+        "limit=100",
+        "page=1"
+       ],
+       "headers": [
+        [
+         "X-API-Key",
+         "{api_key}"
+        ],
+        [
+         "X-Aux-Date",
+         "Tue, 24 Mar 2026 03:00:00 GMT"
+        ],
+        [
+         "X-Signature",
+         "Signature keyId=\"{api_key}\",algorithm=\"hmac-sha256\",headers=\"(request-target) x-aux-date\",signature=\"DNfD4x66%2FvZaGamyut78UcKcRL36CFxgkU6hGSvoD4E%3D\",nonce=\"00000000000040008000000000000074\""
+        ],
+        [
+         "version",
+         "2026-07-23"
+        ]
+       ]
+      },
+      {
+       "method": "GET",
+       "url": "https://sb-openapi.dnse.com.vn/price/ACB/secdef",
+       "query": [
+        "boardId=G1"
+       ],
+       "headers": [
+        [
+         "X-API-Key",
+         "{api_key}"
+        ],
+        [
+         "X-Aux-Date",
+         "Tue, 24 Mar 2026 03:00:00 GMT"
+        ],
+        [
+         "X-Signature",
+         "Signature keyId=\"{api_key}\",algorithm=\"hmac-sha256\",headers=\"(request-target) x-aux-date\",signature=\"L2%2B%2BwmOwGypiEoAffanhkAaXz4TWnfGn1M4tjD3faxU%3D\",nonce=\"00000000000040008000000000000075\""
+        ],
+        [
+         "version",
+         "2026-07-23"
+        ]
+       ]
+      }
+     ]
+    },
+    {
+     "step": "halted: open orders",
+     "ended": "ok",
+     "requests": [
+      {
+       "method": "GET",
+       "url": "https://sb-openapi.dnse.com.vn/accounts/0000000001/orders",
+       "query": [
+        "marketType=STOCK",
+        "orderCategory=NORMAL",
+        "pageIndex=0",
+        "pageSize=100"
+       ],
+       "headers": [
+        [
+         "X-API-Key",
+         "{api_key}"
+        ],
+        [
+         "X-Aux-Date",
+         "Tue, 24 Mar 2026 03:00:00 GMT"
+        ],
+        [
+         "X-Signature",
+         "Signature keyId=\"{api_key}\",algorithm=\"hmac-sha256\",headers=\"(request-target) x-aux-date\",signature=\"d2RNQjrj%2BPE55SBRvTrfiu8QMZnZKbP%2FlWZtECpikiA%3D\",nonce=\"00000000000040008000000000000076\""
+        ],
+        [
+         "version",
+         "2026-07-23"
+        ]
+       ]
+      }
+     ]
+    },
+    {
+     "step": "halted: the same order",
+     "ended": "ok",
+     "requests": [
+      {
+       "method": "GET",
+       "url": "https://sb-openapi.dnse.com.vn/market/instruments",
+       "query": [
+        "symbol=ACB",
+        "limit=100",
+        "page=1"
+       ],
+       "headers": [
+        [
+         "X-API-Key",
+         "{api_key}"
+        ],
+        [
+         "X-Aux-Date",
+         "Tue, 24 Mar 2026 03:00:00 GMT"
+        ],
+        [
+         "X-Signature",
+         "Signature keyId=\"{api_key}\",algorithm=\"hmac-sha256\",headers=\"(request-target) x-aux-date\",signature=\"BfeK%2Bc%2Frzm6zdmBgxxedkrnuXe31O30vbVNk9Jy8Qcc%3D\",nonce=\"00000000000040008000000000000077\""
+        ],
+        [
+         "version",
+         "2026-07-23"
+        ]
+       ]
+      },
+      {
+       "method": "GET",
+       "url": "https://sb-openapi.dnse.com.vn/price/ACB/secdef",
+       "query": [
+        "boardId=G1"
+       ],
+       "headers": [
+        [
+         "X-API-Key",
+         "{api_key}"
+        ],
+        [
+         "X-Aux-Date",
+         "Tue, 24 Mar 2026 03:00:00 GMT"
+        ],
+        [
+         "X-Signature",
+         "Signature keyId=\"{api_key}\",algorithm=\"hmac-sha256\",headers=\"(request-target) x-aux-date\",signature=\"pRbAFAyRNz91Nnv65gZX3%2FAEa2Ua54oFWPt1pAobYMk%3D\",nonce=\"00000000000040008000000000000078\""
+        ],
+        [
+         "version",
+         "2026-07-23"
+        ]
+       ]
+      },
+      {
+       "method": "GET",
+       "url": "https://sb-openapi.dnse.com.vn/accounts/0000000001/loan-packages",
+       "query": [
+        "marketType=STOCK",
+        "symbol=ACB"
+       ],
+       "headers": [
+        [
+         "X-API-Key",
+         "{api_key}"
+        ],
+        [
+         "X-Aux-Date",
+         "Tue, 24 Mar 2026 03:00:00 GMT"
+        ],
+        [
+         "X-Signature",
+         "Signature keyId=\"{api_key}\",algorithm=\"hmac-sha256\",headers=\"(request-target) x-aux-date\",signature=\"uq8SGhcRWHVNJXfJYj7IYeR5CTZ9aR%2BluQID7HmkTrw%3D\",nonce=\"00000000000040008000000000000079\""
+        ],
+        [
+         "version",
+         "2026-07-23"
+        ]
+       ]
+      },
+      {
+       "method": "POST",
+       "url": "https://sb-openapi.dnse.com.vn/accounts/0000000001/orders",
+       "query": [
+        "marketType=STOCK",
+        "orderCategory=NORMAL"
+       ],
+       "headers": [
+        [
+         "X-API-Key",
+         "{api_key}"
+        ],
+        [
+         "X-Aux-Date",
+         "Tue, 24 Mar 2026 03:00:00 GMT"
+        ],
+        [
+         "X-Signature",
+         "Signature keyId=\"{api_key}\",algorithm=\"hmac-sha256\",headers=\"(request-target) x-aux-date\",signature=\"PjimO5iiyIr2TfF9aM7%2F2vmHIGMcWHC3VBmODDHG%2BU0%3D\",nonce=\"0000000000004000800000000000007a\""
+        ],
+        [
+         "version",
+         "2026-07-23"
+        ],
+        [
+         "trading-token",
+         "TOKEN-PLACEHOLDER-NOT-A-SECRET"
+        ],
+        [
+         "Content-Length",
+         "95"
+        ],
+        [
+         "Content-Type",
+         "application/json"
+        ]
+       ],
+       "body": "{\"symbol\":\"ACB\",\"side\":\"NB\",\"orderType\":\"LO\",\"price\":25000,\"quantity\":100,\"loanPackageId\":5757}"
+      }
+     ]
+    },
+    {
+     "step": "lost: order",
+     "ended": "VENUE_UNAVAILABLE",
+     "requests": [
+      {
+       "method": "GET",
+       "url": "https://sb-openapi.dnse.com.vn/market/instruments",
+       "query": [
+        "symbol=ACB",
+        "limit=100",
+        "page=1"
+       ],
+       "headers": [
+        [
+         "X-API-Key",
+         "{api_key}"
+        ],
+        [
+         "X-Aux-Date",
+         "Tue, 24 Mar 2026 03:00:00 GMT"
+        ],
+        [
+         "X-Signature",
+         "Signature keyId=\"{api_key}\",algorithm=\"hmac-sha256\",headers=\"(request-target) x-aux-date\",signature=\"OEnBgQs2Dd6zo2ThdOeJN9GhM%2BuENSdoTn1pm9ySLxY%3D\",nonce=\"0000000000004000800000000000007e\""
+        ],
+        [
+         "version",
+         "2026-07-23"
+        ]
+       ]
+      },
+      {
+       "method": "GET",
+       "url": "https://sb-openapi.dnse.com.vn/price/ACB/secdef",
+       "query": [
+        "boardId=G1"
+       ],
+       "headers": [
+        [
+         "X-API-Key",
+         "{api_key}"
+        ],
+        [
+         "X-Aux-Date",
+         "Tue, 24 Mar 2026 03:00:00 GMT"
+        ],
+        [
+         "X-Signature",
+         "Signature keyId=\"{api_key}\",algorithm=\"hmac-sha256\",headers=\"(request-target) x-aux-date\",signature=\"RJm%2FdpCYZTpFlQ9ivK3xXFraq%2Bvsq10J%2FpldUq%2FcK5A%3D\",nonce=\"0000000000004000800000000000007f\""
+        ],
+        [
+         "version",
+         "2026-07-23"
+        ]
+       ]
+      },
+      {
+       "method": "GET",
+       "url": "https://sb-openapi.dnse.com.vn/accounts/0000000001/loan-packages",
+       "query": [
+        "marketType=STOCK",
+        "symbol=ACB"
+       ],
+       "headers": [
+        [
+         "X-API-Key",
+         "{api_key}"
+        ],
+        [
+         "X-Aux-Date",
+         "Tue, 24 Mar 2026 03:00:00 GMT"
+        ],
+        [
+         "X-Signature",
+         "Signature keyId=\"{api_key}\",algorithm=\"hmac-sha256\",headers=\"(request-target) x-aux-date\",signature=\"e34z%2FBBfuCm5zggQVxolNeyd4VAqdQzg892T84eGUHc%3D\",nonce=\"00000000000040008000000000000080\""
+        ],
+        [
+         "version",
+         "2026-07-23"
+        ]
+       ]
+      },
+      {
+       "method": "POST",
+       "url": "https://sb-openapi.dnse.com.vn/accounts/0000000001/orders",
+       "query": [
+        "marketType=STOCK",
+        "orderCategory=NORMAL"
+       ],
+       "headers": [
+        [
+         "X-API-Key",
+         "{api_key}"
+        ],
+        [
+         "X-Aux-Date",
+         "Tue, 24 Mar 2026 03:00:00 GMT"
+        ],
+        [
+         "X-Signature",
+         "Signature keyId=\"{api_key}\",algorithm=\"hmac-sha256\",headers=\"(request-target) x-aux-date\",signature=\"5EJwqMUypbZln1T5VqKCicIt1IhX7InGNBcynqPWUcI%3D\",nonce=\"00000000000040008000000000000081\""
+        ],
+        [
+         "version",
+         "2026-07-23"
+        ],
+        [
+         "trading-token",
+         "TOKEN-PLACEHOLDER-NOT-A-SECRET"
+        ],
+        [
+         "Content-Length",
+         "95"
+        ],
+        [
+         "Content-Type",
+         "application/json"
+        ]
+       ],
+       "body": "{\"symbol\":\"ACB\",\"side\":\"NB\",\"orderType\":\"LO\",\"price\":25000,\"quantity\":100,\"loanPackageId\":5757}"
+      }
+     ]
+    },
+    {
+     "step": "lost: open orders",
+     "ended": "ok",
+     "requests": [
+      {
+       "method": "GET",
+       "url": "https://sb-openapi.dnse.com.vn/accounts/0000000001/orders",
+       "query": [
+        "marketType=STOCK",
+        "orderCategory=NORMAL",
+        "pageIndex=0",
+        "pageSize=100"
+       ],
+       "headers": [
+        [
+         "X-API-Key",
+         "{api_key}"
+        ],
+        [
+         "X-Aux-Date",
+         "Tue, 24 Mar 2026 03:00:00 GMT"
+        ],
+        [
+         "X-Signature",
+         "Signature keyId=\"{api_key}\",algorithm=\"hmac-sha256\",headers=\"(request-target) x-aux-date\",signature=\"RzPapfPhVbukRxJnd2Pf5oZJmbKSK9o7YlmfRUgpT8c%3D\",nonce=\"00000000000040008000000000000082\""
+        ],
+        [
+         "version",
+         "2026-07-23"
+        ]
+       ]
+      }
+     ]
+    },
+    {
+     "step": "lost: the same order",
+     "ended": "ok",
+     "requests": [
+      {
+       "method": "GET",
+       "url": "https://sb-openapi.dnse.com.vn/market/instruments",
+       "query": [
+        "symbol=ACB",
+        "limit=100",
+        "page=1"
+       ],
+       "headers": [
+        [
+         "X-API-Key",
+         "{api_key}"
+        ],
+        [
+         "X-Aux-Date",
+         "Tue, 24 Mar 2026 03:00:00 GMT"
+        ],
+        [
+         "X-Signature",
+         "Signature keyId=\"{api_key}\",algorithm=\"hmac-sha256\",headers=\"(request-target) x-aux-date\",signature=\"nz3OqcYJo1IQY7dNA7ULF2b2b6Kwiz258VUcn55YnVQ%3D\",nonce=\"00000000000040008000000000000083\""
+        ],
+        [
+         "version",
+         "2026-07-23"
+        ]
+       ]
+      },
+      {
+       "method": "GET",
+       "url": "https://sb-openapi.dnse.com.vn/price/ACB/secdef",
+       "query": [
+        "boardId=G1"
+       ],
+       "headers": [
+        [
+         "X-API-Key",
+         "{api_key}"
+        ],
+        [
+         "X-Aux-Date",
+         "Tue, 24 Mar 2026 03:00:00 GMT"
+        ],
+        [
+         "X-Signature",
+         "Signature keyId=\"{api_key}\",algorithm=\"hmac-sha256\",headers=\"(request-target) x-aux-date\",signature=\"J7ktCeFksDPfwBWHuNpYjZG%2BNyKJNMSCVVStJ5cpdug%3D\",nonce=\"00000000000040008000000000000084\""
+        ],
+        [
+         "version",
+         "2026-07-23"
+        ]
+       ]
+      },
+      {
+       "method": "POST",
+       "url": "https://sb-openapi.dnse.com.vn/accounts/0000000001/orders",
+       "query": [
+        "marketType=STOCK",
+        "orderCategory=NORMAL"
+       ],
+       "headers": [
+        [
+         "X-API-Key",
+         "{api_key}"
+        ],
+        [
+         "X-Aux-Date",
+         "Tue, 24 Mar 2026 03:00:00 GMT"
+        ],
+        [
+         "X-Signature",
+         "Signature keyId=\"{api_key}\",algorithm=\"hmac-sha256\",headers=\"(request-target) x-aux-date\",signature=\"IOyWoOzK%2FqiC0pWk3xuUYYvZsp%2FaT1soB0%2FT%2BfEZD7A%3D\",nonce=\"00000000000040008000000000000085\""
+        ],
+        [
+         "version",
+         "2026-07-23"
+        ],
+        [
+         "trading-token",
+         "TOKEN-PLACEHOLDER-NOT-A-SECRET"
+        ],
+        [
+         "Content-Length",
+         "95"
+        ],
+        [
+         "Content-Type",
+         "application/json"
+        ]
+       ],
+       "body": "{\"symbol\":\"ACB\",\"side\":\"NB\",\"orderType\":\"LO\",\"price\":25000,\"quantity\":100,\"loanPackageId\":5757}"
+      }
+     ]
+    },
+    {
+     "step": "quota_used_up: order",
+     "ended": "CONNECTOR_RATE_LIMITED",
+     "requests": [
+      {
+       "method": "GET",
+       "url": "https://sb-openapi.dnse.com.vn/market/instruments",
+       "query": [
+        "symbol=ACB",
+        "limit=100",
+        "page=1"
+       ],
+       "headers": [
+        [
+         "X-API-Key",
+         "{api_key}"
+        ],
+        [
+         "X-Aux-Date",
+         "Tue, 24 Mar 2026 03:00:00 GMT"
+        ],
+        [
+         "X-Signature",
+         "Signature keyId=\"{api_key}\",algorithm=\"hmac-sha256\",headers=\"(request-target) x-aux-date\",signature=\"ueAWHFXAwueyJ8KoZBVkj6BhvZxISKcGBTZ%2FuNPVIr0%3D\",nonce=\"00000000000040008000000000000089\""
+        ],
+        [
+         "version",
+         "2026-07-23"
+        ]
+       ]
+      },
+      {
+       "method": "GET",
+       "url": "https://sb-openapi.dnse.com.vn/price/ACB/secdef",
+       "query": [
+        "boardId=G1"
+       ],
+       "headers": [
+        [
+         "X-API-Key",
+         "{api_key}"
+        ],
+        [
+         "X-Aux-Date",
+         "Tue, 24 Mar 2026 03:00:00 GMT"
+        ],
+        [
+         "X-Signature",
+         "Signature keyId=\"{api_key}\",algorithm=\"hmac-sha256\",headers=\"(request-target) x-aux-date\",signature=\"wo%2FM9IkhnQFFvtzNT5hfbSzDAKlnrms%2FacuQRn%2BpTpM%3D\",nonce=\"0000000000004000800000000000008a\""
+        ],
+        [
+         "version",
+         "2026-07-23"
+        ]
+       ]
+      },
+      {
+       "method": "GET",
+       "url": "https://sb-openapi.dnse.com.vn/accounts/0000000001/loan-packages",
+       "query": [
+        "marketType=STOCK",
+        "symbol=ACB"
+       ],
+       "headers": [
+        [
+         "X-API-Key",
+         "{api_key}"
+        ],
+        [
+         "X-Aux-Date",
+         "Tue, 24 Mar 2026 03:00:00 GMT"
+        ],
+        [
+         "X-Signature",
+         "Signature keyId=\"{api_key}\",algorithm=\"hmac-sha256\",headers=\"(request-target) x-aux-date\",signature=\"Y%2BJfoiX%2BtfRhhWTaTtnq5iJmY%2B4SBj0sqnpuzvvra%2B8%3D\",nonce=\"0000000000004000800000000000008b\""
+        ],
+        [
+         "version",
+         "2026-07-23"
+        ]
+       ]
+      },
+      {
+       "method": "POST",
+       "url": "https://sb-openapi.dnse.com.vn/accounts/0000000001/orders",
+       "query": [
+        "marketType=STOCK",
+        "orderCategory=NORMAL"
+       ],
+       "headers": [
+        [
+         "X-API-Key",
+         "{api_key}"
+        ],
+        [
+         "X-Aux-Date",
+         "Tue, 24 Mar 2026 03:00:00 GMT"
+        ],
+        [
+         "X-Signature",
+         "Signature keyId=\"{api_key}\",algorithm=\"hmac-sha256\",headers=\"(request-target) x-aux-date\",signature=\"3zIAzS%2FiLo4AGV2e10S8CWE4orIHm94q2adjsXXwLlc%3D\",nonce=\"0000000000004000800000000000008c\""
+        ],
+        [
+         "version",
+         "2026-07-23"
+        ],
+        [
+         "trading-token",
+         "TOKEN-PLACEHOLDER-NOT-A-SECRET"
+        ],
+        [
+         "Content-Length",
+         "95"
+        ],
+        [
+         "Content-Type",
+         "application/json"
+        ]
+       ],
+       "body": "{\"symbol\":\"ACB\",\"side\":\"NB\",\"orderType\":\"LO\",\"price\":25000,\"quantity\":100,\"loanPackageId\":5757}"
+      }
+     ]
+    },
+    {
+     "step": "quota_used_up: open orders",
+     "ended": "ok",
+     "requests": [
+      {
+       "method": "GET",
+       "url": "https://sb-openapi.dnse.com.vn/accounts/0000000001/orders",
+       "query": [
+        "marketType=STOCK",
+        "orderCategory=NORMAL",
+        "pageIndex=0",
+        "pageSize=100"
+       ],
+       "headers": [
+        [
+         "X-API-Key",
+         "{api_key}"
+        ],
+        [
+         "X-Aux-Date",
+         "Tue, 24 Mar 2026 03:00:00 GMT"
+        ],
+        [
+         "X-Signature",
+         "Signature keyId=\"{api_key}\",algorithm=\"hmac-sha256\",headers=\"(request-target) x-aux-date\",signature=\"2rn0ZSP7f2SjzYKEjJPdMtlGNFhLi4XyeYE1MxhT6jc%3D\",nonce=\"0000000000004000800000000000008d\""
+        ],
+        [
+         "version",
+         "2026-07-23"
+        ]
+       ]
+      }
+     ]
+    },
+    {
+     "step": "quota_used_up: the same order",
+     "ended": "ok",
+     "requests": [
+      {
+       "method": "GET",
+       "url": "https://sb-openapi.dnse.com.vn/market/instruments",
+       "query": [
+        "symbol=ACB",
+        "limit=100",
+        "page=1"
+       ],
+       "headers": [
+        [
+         "X-API-Key",
+         "{api_key}"
+        ],
+        [
+         "X-Aux-Date",
+         "Tue, 24 Mar 2026 03:00:00 GMT"
+        ],
+        [
+         "X-Signature",
+         "Signature keyId=\"{api_key}\",algorithm=\"hmac-sha256\",headers=\"(request-target) x-aux-date\",signature=\"rRygPOFSC008Mw7hpUFlX3lVKmEvuD8ytHZNgWBICl0%3D\",nonce=\"0000000000004000800000000000008e\""
+        ],
+        [
+         "version",
+         "2026-07-23"
+        ]
+       ]
+      },
+      {
+       "method": "GET",
+       "url": "https://sb-openapi.dnse.com.vn/price/ACB/secdef",
+       "query": [
+        "boardId=G1"
+       ],
+       "headers": [
+        [
+         "X-API-Key",
+         "{api_key}"
+        ],
+        [
+         "X-Aux-Date",
+         "Tue, 24 Mar 2026 03:00:00 GMT"
+        ],
+        [
+         "X-Signature",
+         "Signature keyId=\"{api_key}\",algorithm=\"hmac-sha256\",headers=\"(request-target) x-aux-date\",signature=\"uXPAemVhFJFfb2myqEWpX9wOm4u%2F71TZUXEObKzbjww%3D\",nonce=\"0000000000004000800000000000008f\""
+        ],
+        [
+         "version",
+         "2026-07-23"
+        ]
+       ]
+      },
+      {
+       "method": "POST",
+       "url": "https://sb-openapi.dnse.com.vn/accounts/0000000001/orders",
+       "query": [
+        "marketType=STOCK",
+        "orderCategory=NORMAL"
+       ],
+       "headers": [
+        [
+         "X-API-Key",
+         "{api_key}"
+        ],
+        [
+         "X-Aux-Date",
+         "Tue, 24 Mar 2026 03:00:00 GMT"
+        ],
+        [
+         "X-Signature",
+         "Signature keyId=\"{api_key}\",algorithm=\"hmac-sha256\",headers=\"(request-target) x-aux-date\",signature=\"GnRKc6YD7R92Vore%2B%2Fa7ahonT9fZQIMgBcTVh98sIEY%3D\",nonce=\"00000000000040008000000000000090\""
+        ],
+        [
+         "version",
+         "2026-07-23"
+        ],
+        [
+         "trading-token",
+         "TOKEN-PLACEHOLDER-NOT-A-SECRET"
+        ],
+        [
+         "Content-Length",
+         "95"
+        ],
+        [
+         "Content-Type",
+         "application/json"
+        ]
+       ],
+       "body": "{\"symbol\":\"ACB\",\"side\":\"NB\",\"orderType\":\"LO\",\"price\":25000,\"quantity\":100,\"loanPackageId\":5757}"
+      }
+     ]
+    },
+    {
+     "step": "a wrong secret: sign in",
+     "ended": "CONNECTOR_AUTH_FAILED",
+     "requests": [
+      {
+       "method": "GET",
+       "url": "https://sb-openapi.dnse.com.vn/accounts",
+       "query": [],
+       "headers": [
+        [
+         "X-API-Key",
+         "{api_key}"
+        ],
+        [
+         "X-Aux-Date",
+         "Tue, 24 Mar 2026 03:00:00 GMT"
+        ],
+        [
+         "X-Signature",
+         "Signature keyId=\"{api_key}\",algorithm=\"hmac-sha256\",headers=\"(request-target) x-aux-date\",signature=\"5vbswIO%2B%2BzT%2Fukxkv3vZIns4cUs%2Bm6g9WhBd9Z8HvEs%3D\",nonce=\"00000000000040008000000000000091\""
+        ],
+        [
+         "version",
+         "2026-07-23"
+        ]
+       ]
+      }
+     ]
+    }
+   ],
+   "drawn": {
+    "seed": 5503,
+    "orders": 1000,
+    "sha256_per_100": [
+     "6a05ec3a77a0de3d27d9cff3f9421c42e3890415cf0a501e4dfa77dc1000ec41",
+     "bb2b33d3bba97ff4f0fcc7c9803680b83a46a117f8f77e009e004de5421c73c1",
+     "0d899d07dc94e9335c8f5f80e1121de2b71556b148a5cb961953fa951a2d8c00",
+     "f03e2db6b96437607a269bdccdf504bc0654cb8eb10fc3af3a02ca7cbfcb3aaa",
+     "50cb640cfb9a08d1570b9b20ac6e373079d2b963ff6f75d37a0fd642f0c447f8",
+     "62254b9fea1c88907e2ec03f8f1549922cef00fc63e5d92e3c7d6537312fc7d8",
+     "a2b2551b43fc693a4e2812e51f37f5c3df6414540007e01b4fe6dc497e8547da",
+     "327f15d2ee93f4e2d0db17be66bb53ba05285954387615ed1628edbc534984a3",
+     "f6aa6382c63bdf3dd6ce12db98d61a2e6864d13f7a933cc0e662d7dbd8dca976",
+     "59301ba3e7f1d29d065d842045298186a6d89ca33f0ae466c138a12921a2f632"
+    ]
+   }
+  }
+ }
+}
