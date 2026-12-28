@@ -426,9 +426,9 @@ the signature of every request it receives.
 - **Client ids of other processes.** DNSE's order body has no client-supplied id. The service gives
   the connector the orders this home sent, from the account's order audit (`remember_orders`), so a new
   process names and cancels them. The link is DNSE's order id; the name is used only while the order
-  under that id still has the symbol, side, quantity and price that were sent. An order sent from
-  elsewhere is `dnse-<venue id>` and cannot be cancelled by a client id. This holds on both
-  environments.
+  under that id still has the symbol, side, quantity and price that were sent, in the process that
+  sent it too (REMB-R1). An order sent from elsewhere is `dnse-<venue id>` and cannot be cancelled by a
+  client id. This holds on both environments.
 - **An order whose answer was lost** (`find_order`). It has no DNSE id here, so it is looked for by
   content in the order book: every page of it, NORMAL STOCK orders with the symbol, side, quantity and
   price that were sent, `createdDate` not before the send, without the orders this home knows by DNSE's

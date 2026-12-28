@@ -1012,6 +1012,7 @@ class DnseBase(VenueBase):
             submitted_at=self.now(),
         )
         self._content[order.client_order_id] = order.content_key()
+        self._remembered[order.client_order_id] = order
         self._acks[order.client_order_id] = ack
         self._venue_ids[order.client_order_id] = venue_order_id
         self._client_ids[venue_order_id] = order.client_order_id
