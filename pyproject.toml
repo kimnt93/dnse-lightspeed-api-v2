@@ -6,8 +6,8 @@ build-backend = "setuptools.build_meta"
 # order names this package for its sandbox connector: `kimnt93.dnse-lightspeed-api-v2`.
 [project]
 name = "kimnt93.dnse-lightspeed-api-v2"
-version = "2.0.0"
-description = "DNSE Lightspeed API v2 for vth: reads a sandbox or a real account of Vietnamese stocks."
+version = "2.1.0"
+description = "DNSE Lightspeed API v2 for vth: reads a real account of Vietnamese stocks, and orders in DNSE's sandbox."
 license = "MIT"
 license-files = ["LICENSE", "pyproject.toml"]
 requires-python = ">=3.11"
@@ -30,7 +30,7 @@ hosts = [
     "ws-openapi.dnse.com.vn",
     "ws-sb-openapi.dnse.com.vn",
 ]
-sends = "Signed read requests and a signed event stream with the account's API key, to DNSE: balances, positions, orders, fills and, for a real account, market data. Every request is a GET. Never the API secret, a one-time code, an order or a cancel."
+sends = "To DNSE, signed with the API key: reads of balances, positions, orders, fills and, for a real account, market data, and an event stream. A real account: GET only. A sandbox account: also the one-time code, orders and cancels with a trading token, to sb-openapi.dnse.com.vn. Never the API secret."
 credentials = ["API_KEY", "API_SECRET"]
 
 # vth/ and vth/community_<owner>/ are implicit namespace packages: no __init__.py in them.

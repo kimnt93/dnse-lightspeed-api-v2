@@ -1,5 +1,6 @@
 """The package as a person has it: installed by name from a catalog, two accounts added, read and
-followed, then removed. Each step is a new Python process on a scratch home (``walk.py``)."""
+followed, orders on the sandbox, then removed. Each step is a new Python process on a scratch home
+(``walk.py``)."""
 
 from __future__ import annotations
 
@@ -105,7 +106,7 @@ class Home:
 def installed(tmp_path_factory: pytest.TempPathFactory) -> Home:
     home = Home(tmp_path_factory.mktemp("functional"))
     done = home.run("install")
-    assert (done["status"], done["after"]["version"]) == ("changed", "2.0.0"), done
+    assert (done["status"], done["after"]["version"]) == ("changed", "2.1.0"), done
     return home
 
 
@@ -120,9 +121,14 @@ def test_the_form_of_each_connector(installed: Home) -> None:
     key = ("credentials", ["api_key", "api_secret"])
     assert steps == {
         "dnse-lightspeed-api-v2": [key, ("complete", [])],
-        "dnse-lightspeed-api-v2-sandbox": [key, ("complete", [])],
+        "dnse-lightspeed-api-v2-sandbox": [
+            key, ("otp", ["otp_type", "passcode"]), ("complete", []),
+        ],
     }  # fmt: skip
-    assert all(form["capabilities"]["supports_orders"] is False for form in forms.values())
+    orders = {
+        name: form["capabilities"].get("supports_orders", True) for name, form in forms.items()
+    }
+    assert orders == {"dnse-lightspeed-api-v2": False, "dnse-lightspeed-api-v2-sandbox": True}
 
 
 @SIDES
@@ -132,7 +138,7 @@ def test_add_sign_in_read_follow_and_remove(installed: Home, side: str, demo_onl
     said = installed.run("use", demo_only=demo_only, side=side, messages=messages, quote=live)
     assert said["class"].startswith("vth.community_kimnt93.dnse_lightspeed_api_v2.")
     assert said["account"]["environment"] == side
-    assert said["step"] is None
+    assert said["steps"] == ([None] if live else ["otp", None])
     assert said["snapshot"]["currency"] == "VND" and float(said["snapshot"]["cash"]) > 0
     held = [row["symbol"] for row in said["snapshot"]["positions"]]
     assert held == (["ACB", "HPG"] if live else ["ACB"])
@@ -149,8 +155,37 @@ def test_add_sign_in_read_follow_and_remove(installed: Home, side: str, demo_onl
     assert set(followed["fills"]) == {
         f"{said['order']}-100"
     }  # the one DNSE lists; none of an event
-    assert said["requests"] == [f"GET https://{sandbox}openapi.dnse.com.vn"]
+    methods = ["GET"] if live else ["GET", "POST"]  # the POST is the one-time code
+    assert said["requests"] == [f"{name} https://{sandbox}openapi.dnse.com.vn" for name in methods]
     assert said["accounts"] == []
+
+
+@pytest.mark.parametrize("demo_only", [False, True], ids=["any-account", "demo-only-mode"])
+def test_order_on_the_sandbox(installed: Home, demo_only: bool, tmp_path: Path) -> None:
+    home = str(tmp_path / "home")
+    said = installed.run("trade", demo_only=demo_only, home=home, live=not demo_only)
+    assert said["before the code"] == ["CONNECTOR_AUTH_REQUIRED"] * 2
+    assert said["steps"] == ["otp", None] and said["orders before the code"] == 0
+    assert said["first"] == ["PENDING", False]
+    assert said["states"] == [
+        [["one", "PENDING", "0"]], [["one", "NEW", "0"]], [["one", "PARTIALLY_FILLED", "100"]], [],
+    ]  # fmt: skip
+    one, three = ["one", "300", "25000"], ["three", "300", "25000"]
+    assert said["fills"] == [[one], [one]] and said["again"] == [True, True]
+    assert said["cancel an open one"] == "no error" and said["open after it"] == []
+    code, text = said["cancel a filled one"]
+    assert code == "ORDER_UNKNOWN" and "is FILLED at DNSE, not cancelable" in text
+    assert said["all fills"] == [one, three]
+    assert (said["halted"], said["requests of the halted one"]) == ("CONNECTOR_HALTED", 0)
+    if not demo_only:
+        assert said["live"] == ["CONNECTOR_HALTED"] * 2
+        assert said["requests of the live orders"] == 0
+    account = "sb-openapi.dnse.com.vn/accounts/0000000001/orders"
+    assert said["requests"] == [
+        "POST sb-openapi.dnse.com.vn/registration/trading-token",
+        f"POST {account}", f"POST {account}", f"DELETE {account}/1002", f"POST {account}",
+    ]  # fmt: skip
+    assert said["live methods"] == ([] if demo_only else ["GET"])
 
 
 def test_zz_remove_the_plugin(installed: Home) -> None:

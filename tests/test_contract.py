@@ -1,9 +1,10 @@
-"""Both connectors meet the core's contract, over DNSE's stand-in. Neither takes an order."""
+"""Both connectors meet the core's contract, over DNSE's stand-in. Only the sandbox takes an order."""
 
 from __future__ import annotations
 
 import asyncio
 from collections.abc import Iterator
+from typing import ClassVar
 
 import httpx
 import pytest
@@ -25,9 +26,7 @@ def test_the_connector_meets_the_contract(cls: type[Connector]) -> None:
 
 class _Contract(testing.ContractCase):
     environment: Environment
-
-    def answers(self) -> dict[str, dict[str, str]]:
-        return {}  # the key is the whole sign-in
+    options: ClassVar[dict[str, str]] = {}
 
     @pytest.fixture
     def config(self) -> ConnectorConfig:
@@ -36,6 +35,7 @@ class _Contract(testing.ContractCase):
             account="main",
             environment=self.environment,
             fields=self.credentials(),
+            options=self.options,
         )
 
     @pytest.fixture
@@ -56,8 +56,12 @@ class _Contract(testing.ContractCase):
 class TestSandboxContract(_Contract):
     connector_class = DnseLightspeedApiV2Sandbox
     environment = Environment.SANDBOX
+    options: ClassVar[dict[str, str]] = {"fills_page_size": "2"}  # three fills need two pages
 
 
 class TestLiveContract(_Contract):
     connector_class = DnseLightspeedApiV2
     environment = Environment.LIVE
+
+    def answers(self) -> dict[str, dict[str, str]]:
+        return {}  # the key is the whole sign-in

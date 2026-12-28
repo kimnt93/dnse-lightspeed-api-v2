@@ -17,6 +17,7 @@ import shutil
 import subprocess
 import sys
 import tomllib
+from decimal import Decimal
 from importlib import metadata
 from pathlib import Path
 from typing import Any
@@ -165,9 +166,8 @@ def add_forms() -> dict[str, Any]:
 async def use(asked: dict[str, Any]) -> dict[str, Any]:
     """Add an account, sign in, read everything, follow the stream, and remove the account."""
     from vector_trading.connectors import stream
-    from vector_trading.connectors.errors import ConnectorError
     from vector_trading.connectors.service import AccountRef, ConnectorService
-    from venue import FIELDS, Venue
+    from venue import CODE, FIELDS, Venue
     from websockets.asyncio import client, server
 
     from vth.community_kimnt93.dnse_lightspeed_api_v2.reads import Side
@@ -228,19 +228,14 @@ async def use(asked: dict[str, Any]) -> dict[str, Any]:
             "skipped": updates[-1].skipped,
         }
 
-    async def refused(call: Any) -> str:
-        try:
-            await call
-        except ConnectorError as exc:
-            return exc.code
-        return "no error"
-
     async with ConnectorService(
         Path(asked["home"]), clock=venue.mock.clock, demo_transport=venue.transport
     ) as service:
         said["account"] = service.add_account(target, fields=FIELDS)
         answer = await service.auth(target, dict(FIELDS))
-        said["step"] = answer["step"]
+        said["steps"] = [answer["step"] and answer["step"]["id"]]
+        if answer["step"]:
+            said["steps"].append((await service.auth(target, dict(CODE)))["step"])
         said["snapshot"] = await service.account_snapshot(target)
         said["open"] = [row["venue_order_id"] for row in await service.open_orders(target)]
         said["fills"] = [row["fill_id"] for row in (await service.fills(target, None))["fills"]]
@@ -254,10 +249,115 @@ async def use(asked: dict[str, Any]) -> dict[str, Any]:
     return said
 
 
+async def refused(call: Any) -> str:
+    """The code of the refusal, or ``no error``."""
+    from vector_trading.connectors.errors import ConnectorError
+
+    try:
+        await call
+    except ConnectorError as exc:
+        return exc.code
+    return "no error"
+
+
+async def trade(asked: dict[str, Any]) -> dict[str, Any]:
+    """Add a sandbox account with a cap, sign in and order; the core proves the install itself.
+
+    A live account is beside it. ``said["requests"]`` holds every order and cancel request that left,
+    and all that went to the live host.
+    """
+    import httpx
+    from vector_trading.connectors.service import ConnectorService
+    from venue import CODE, FIELDS, LIVE, SANDBOX, Venue, order
+
+    from vth.community_kimnt93.dnse_lightspeed_api_v2.reads import Side
+
+    venue, live_venue = Venue(Side.SANDBOX), Venue(Side.LIVE)
+    target, live = f"{SANDBOX.id}:main", f"{LIVE.id}:main"
+
+    def dnse(request: httpx.Request) -> httpx.Response:
+        side = venue if request.url.host == "sb-openapi.dnse.com.vn" else live_venue
+        return side._handle(request)
+
+    def at_dnse(number: str, **row: Any) -> None:
+        venue.mock._orders[number].update(row, modifiedDate=venue.mock._stamp())
+
+    async def send(name: str) -> Any:
+        said = await service.submit(target, order(name, qty=Decimal("300")), dry_run=False)
+        return said["ack"]
+
+    async def seen() -> list[Any]:
+        rows = await service.open_orders(target)
+        return [[row["client_order_id"], row["status"], row["filled_qty"]] for row in rows]
+
+    async def booked() -> list[Any]:
+        await service.fills(target, None)
+        fills, _ = service.fill_journal(target).read()
+        return [[fill["client_order_id"], fill["qty"], fill["price"]] for fill in fills]
+
+    said: dict[str, Any] = {}
+    async with ConnectorService(
+        Path(asked["home"]),
+        clock=venue.mock.clock,
+        demo_transport=httpx.MockTransport(dnse),
+    ) as service:
+        service.add_account(target, fields=FIELDS, max_order_value="7500000", caps_currency="VND")
+        said["before the code"] = [await refused(send("early"))]
+        said["steps"] = [(await service.auth(target, dict(FIELDS)))["step"]["id"]]
+        said["before the code"].append(await refused(send("early")))
+        said["steps"].append((await service.auth(target, dict(CODE)))["step"])
+        said["orders before the code"] = len(venue.writes("POST"))
+
+        first = await send("one")
+        number = first["venue_order_id"]
+        said["first"] = [first["status"], first["duplicate"]]
+        said["states"] = [await seen()]
+        at_dnse(number, orderStatus="New")
+        said["states"].append(await seen())
+        at_dnse(number, orderStatus="PartiallyFilled", fillQuantity=100, leaveQuantity=200)
+        said["states"].append(await seen())
+        venue.mock.fill(number)
+        said["states"].append(await seen())
+        said["fills"] = [await booked(), await booked()]
+        again = await send("one")
+        said["again"] = [again["venue_order_id"] == number, again["duplicate"]]
+
+        await send("two")
+        said["cancel an open one"] = await refused(service.cancel(target, "two"))
+        said["open after it"] = await seen()
+        third = await send("three")
+        venue.mock.fill(third["venue_order_id"])
+        try:
+            await service.cancel(target, "three")
+        except Exception as exc:
+            said["cancel a filled one"] = [getattr(exc, "code", ""), str(exc)]
+        said["all fills"] = await booked()
+
+        service.halt(target, "a test")
+        sent = len(venue.requests)
+        said["halted"] = await refused(send("four"))
+        said["requests of the halted one"] = len(venue.requests) - sent
+
+        if asked["live"]:  # vth's demo-only mode adds no live account
+            service.add_account(live, fields=FIELDS)
+            await service.auth(live, dict(FIELDS))
+            before = len(live_venue.requests)
+            said["live"] = [
+                await refused(service.submit(live, order("live"), dry_run=False)),
+                await refused(service.cancel(live, "one")),
+            ]
+            said["requests of the live orders"] = len(live_venue.requests) - before
+    said["requests"] = [
+        f"{r.method} {r.url.host}{r.url.path}" for r in venue.requests if r.method != "GET"
+    ]
+    said["live methods"] = sorted({r.method for r in live_venue.requests})
+    return said
+
+
 def main(asked: dict[str, Any]) -> Any:
     use_local_catalog(asked)
-    if asked["do"] == "use":
-        return asyncio.run(use(asked))
+    if asked["do"] in ("use", "trade"):
+        return asyncio.run(use(asked) if asked["do"] == "use" else trade(asked))
     if asked["do"] == "forms":
         return add_forms()
     return change(asked)

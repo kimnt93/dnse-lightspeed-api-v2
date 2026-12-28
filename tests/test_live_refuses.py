@@ -4,6 +4,9 @@ Each call goes through the core's connector service, on an account that every ot
 signed in, `live_enabled` is true, it has a cap, and the package counts as proved. The plugin's own refusal
 is taken out first, so what refuses here is the core. `test_the_refusal_is_really_out` shows that the class
 would send an order in that state if nothing else stopped it.
+
+Each case also runs after an order went out on `dnse-lightspeed-api-v2-sandbox` through the same service:
+nothing of it, such as its trading token, helps the live connector.
 """
 
 from __future__ import annotations
@@ -29,11 +32,15 @@ from vector_trading.connectors.models import (
 )
 from vector_trading.connectors.service import ConnectorService
 
-from vth.community_kimnt93.dnse_lightspeed_api_v2 import DnseLightspeedApiV2
+from vth.community_kimnt93.dnse_lightspeed_api_v2 import (
+    DnseLightspeedApiV2,
+    DnseLightspeedApiV2Sandbox,
+)
 from vth.community_kimnt93.dnse_lightspeed_api_v2._dnse import testing, wire
 from vth.community_kimnt93.dnse_lightspeed_api_v2._dnse.base import DnseBase
 
 TARGET = "dnse-lightspeed-api-v2:main"
+SANDBOX = "dnse-lightspeed-api-v2-sandbox:main"
 ORDER = OrderRequest(
     "live-1", "ACB", Side.BUY, OrderType.LIMIT, Decimal("100"), Decimal("1000000"), TimeInForce.DAY
 )
@@ -91,7 +98,7 @@ def _service(home: Path, tape: Tape) -> ConnectorService:
         home,
         store=store,
         clock=tape.mock.clock,
-        connectors={DnseLightspeedApiV2.id: DnseLightspeedApiV2},
+        connectors={cls.id: cls for cls in (DnseLightspeedApiV2, DnseLightspeedApiV2Sandbox)},
         demo_transport=tape.transport,
         order_proof=lambda _connector_id, _cls: None,
     )
@@ -105,6 +112,25 @@ async def _make(service: ConnectorService, call: str) -> Any:
     return service.enable_live(TARGET, max_order_value=str(CAP), caps_currency="VND")
 
 
+async def _order_on_the_sandbox(service: ConnectorService, tape: Tape) -> None:
+    """One order on the sandbox id, through the same service; the tape then starts again."""
+    service.add_account(
+        SANDBOX,
+        fields={"api_key": testing.API_KEY, "api_secret": testing.API_SECRET},
+        max_order_value=CAP,
+        caps_currency="VND",
+    )
+    await service.auth(SANDBOX, {})
+    code = {"otp_type": "email_otp", "passcode": testing.OTP_CODE}
+    assert (await service.auth(SANDBOX, code))["authenticated"]
+    assert (await service.submit(SANDBOX, ORDER, dry_run=False))["ack"]["venue_order_id"]
+    sent = [r for r in tape.requests if r.method == "POST" and r.url.path.endswith("/orders")]
+    assert [r.url.host for r in sent] == ["sb-openapi.dnse.com.vn"]
+    assert {r.url.host for r in tape.requests} == {"sb-openapi.dnse.com.vn"}
+    tape.requests.clear()
+
+
+@pytest.mark.parametrize("before", ["nothing", "sandbox-order"])
 @pytest.mark.parametrize("demo_only", ["", "1"], ids=["demo-only-off", "demo-only-on"])
 @pytest.mark.parametrize("call", CALLS)
 @pytest.mark.parametrize("own_refusal", [False, True], ids=["core-alone", "as-shipped"])
@@ -115,6 +141,7 @@ def test_the_live_connector_refuses_with_zero_requests(
     call: str,
     demo_only: str,
     own_refusal: bool,
+    before: str,
 ) -> None:
     if not own_refusal:
         request.getfixturevalue("without_its_own_refusal")
@@ -127,6 +154,8 @@ def test_the_live_connector_refuses_with_zero_requests(
     async def work() -> ConnectorError:
         async with _service(tmp_path, tape) as service:
             assert service.demo_only is bool(demo_only)
+            if before == "sandbox-order":
+                await _order_on_the_sandbox(service, tape)
             with pytest.raises(ConnectorError) as refused:
                 await _make(service, call)
             return refused.value

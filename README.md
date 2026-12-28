@@ -1,18 +1,19 @@
 ---
 kind: connector
 title: "DNSE Lightspeed API v2"
-summary: "Reads a DNSE account of Vietnamese shares (HOSE, HNX, UPCoM), real or in DNSE's sandbox, and follows its events."
+summary: "Reads a real DNSE account of Vietnamese shares and never orders there; places test orders in DNSE's sandbox. Follows account events."
 tags: [vth-community, broker, dnse, vietnam, stream]
 license: MIT
 support_url: https://github.com/kimnt93/dnse-lightspeed-api-v2/issues
 former_names: [dnse, dnse-sandbox, kimnt93-dnse]
 changelog:
-  "2.0.0": "Two new connectors: one reads a real account, one reads DNSE's sandbox. Both follow the account's event stream. Add your account again under the new name."
+  "2.1.0": "Two new connectors. One reads a real account and never orders. One reads DNSE's sandbox and places and cancels test orders there, after a one-time code. Both follow the account's event stream. The older connector kimnt93-dnse-sandbox is gone: add your account again under the new name."
   "1.0.0": "The first version: the DNSE sandbox, read only."
 ---
 
 DNSE Lightspeed API v2 shows a DNSE stock account in vth: cash, buying power, holdings, today's orders and
-their fills. It follows the account's event stream, so a change shows soon after it happens.
+their fills. It follows the account's event stream, so a change shows soon after it happens. On DNSE's sandbox it
+also places and cancels orders, with test money.
 
 ## What it connects
 
@@ -23,9 +24,11 @@ their fills. It follows the account's event stream, so a change shows soon after
 
 ## What it can and cannot do
 
-- **The live connector never places or cancels an order.** It only reads, in this version and in later ones. Use
-  DNSE's own app to trade.
-- The sandbox connector does not place orders in this version.
+- **The live connector `dnse-lightspeed-api-v2` never places or cancels an order.** It only reads, in this version
+  and in later ones. Use DNSE's own app to trade.
+- **The sandbox connector `dnse-lightspeed-api-v2-sandbox` places and cancels orders**, with test money: buy and
+  sell, a limit price, for the day, in lots of 100 shares. It cancels an open order that this vth home sent.
+- No market order, no reduce-only order, no odd lot, no change of an order: vth sends none of them.
 - Both read cash, buying power, holdings, today's open orders and today's fills. Shares only: no derivatives.
 - The live connector also reads the list of shares, the day's price band and the best bid and offer, and follows
   them for the symbols you watch, at most 49 at a time.
@@ -33,7 +36,7 @@ their fills. It follows the account's event stream, so a change shows soon after
 
 ## Before you start
 
-- **One connector per sandbox account.** Use a DNSE account in only one of `dnse-sandbox` and
+- **One connector per DNSE account.** Use a sandbox account in only one of `dnse-sandbox` and
   `dnse-lightspeed-api-v2-sandbox`: each has its own limits and its own order journal in vth, so neither counts
   what the other did.
 - **Coming from `kimnt93-dnse-sandbox`?** That older connector (version 1.0.0) read a host that no longer answers.
@@ -55,17 +58,64 @@ vth connectors add dnse-lightspeed-api-v2 --account main --env live
 vth connectors auth dnse-lightspeed-api-v2:main
 ```
 
+This connector never asks for a one-time code: DNSE needs one only to trade.
+
 **A sandbox account.** Make a key for the [DNSE sandbox](https://developers.dnse.com.vn/docs/guide/sandbox/), pick
-`dnse-lightspeed-api-v2-sandbox` and enter the key and the secret of the sandbox.
+`dnse-lightspeed-api-v2-sandbox` and enter the key and the secret of the sandbox. Then choose the kind of one-time
+code and type the code; DNSE's sandbox guide says which one to use.
 
 ```sh
 vth connectors add dnse-lightspeed-api-v2-sandbox --account demo --env sandbox
-vth connectors auth dnse-lightspeed-api-v2-sandbox:demo
+vth connectors auth dnse-lightspeed-api-v2-sandbox:demo   # the key and the secret
+vth connectors auth dnse-lightspeed-api-v2-sandbox:demo   # the one-time code
 ```
 
-Neither connector asks for a one-time code: DNSE needs one only to trade.
+The code is good for 8 hours. vth asks for it before it reads or orders, and again when the 8 hours are over. vth
+never asks DNSE to send a code by itself: it does so only when you leave the code empty.
 
 If your key has more than one sub-account, vth reads the first one that DNSE lists.
+
+## Place a test order
+
+Only `dnse-lightspeed-api-v2-sandbox` does this. `dnse-lightspeed-api-v2` refuses the same commands and sends nothing.
+
+1. Say how much one order may be worth. vth sends no order without that cap.
+
+   ```sh
+   vth connectors enable dnse-lightspeed-api-v2-sandbox:demo --max-order-value 5000000 --caps-currency VND
+   ```
+
+2. Write the order into `order.json`. The price is in VND and the size in shares: here 100 shares at 25,000 VND.
+
+   ```json
+   {
+     "client_order_id": "test-1",
+     "symbol": "ACB",
+     "side": "BUY",
+     "type": "LIMIT",
+     "qty": "100",
+     "limit_price": "25000",
+     "tif": "DAY"
+   }
+   ```
+
+3. Look at the plan, then send it. The same `client_order_id` is sent once: a second time gives the first answer.
+
+   ```sh
+   vth connectors submit dnse-lightspeed-api-v2-sandbox:demo --order order.json          # the plan; nothing is sent
+   vth connectors submit dnse-lightspeed-api-v2-sandbox:demo --order order.json --live   # one order, test money
+   ```
+
+4. See its state and its fill, or cancel it.
+
+   ```sh
+   vth connectors orders dnse-lightspeed-api-v2-sandbox:demo
+   vth connectors fills dnse-lightspeed-api-v2-sandbox:demo
+   vth connectors cancel dnse-lightspeed-api-v2-sandbox:demo --client-order-id test-1
+   ```
+
+On the sandbox an order fills by itself, so a cancel can come too late. The answer is then "is FILLED at DNSE, not
+cancelable", and that is correct.
 
 ## Hosts and what it sends
 
@@ -74,7 +124,10 @@ It talks to the four DNSE hosts in the table above and to no other. No setting c
 - Each request carries the API key, the time, a number used once and a signature. The API secret makes the
   signature and is never sent. The address holds the sub-account number, an order number or a symbol.
 - The event stream sends the same kind of sign-in, then the names of the channels and the symbols you watch.
-- Every request is a `GET`. Neither connector asks DNSE for a one-time code or a trading token.
+- The live connector sends `GET` only. It never asks DNSE for a one-time code or a trading token.
+- The sandbox connector sends four more requests, to `sb-openapi.dnse.com.vn` only. The one-time code goes out once,
+  when you sign in, and DNSE answers with a trading token. The token goes with an order and a cancel and with no
+  other request. An order holds the symbol, the side, the price, the size and the number of the loan package.
 
 | Request | Used for | Live | Sandbox |
 |---|---|---|---|
@@ -89,6 +142,10 @@ It talks to the four DNSE hosts in the table above and to no other. No setting c
 | `GET /market/instruments` | the list of shares | yes | asked; the sandbox has none |
 | `GET /price/{symbol}/secdef` | the day's price band | yes | asked; the sandbox has none |
 | `GET /price/{symbol}/quotes/latest` | the best bid and offer | yes | never |
+| `POST /registration/send-email-otp` | ask DNSE to send a one-time code | never | yes |
+| `POST /registration/trading-token` | the one-time code for a trading token | never | yes |
+| `POST /accounts/{accountNo}/orders` | place an order | never | yes |
+| `DELETE /accounts/{accountNo}/orders/{orderId}` | cancel an order | never | yes |
 
 The full list of what DNSE offers and what vth uses is in
 [EquitySI/vth#1155](https://github.com/EquitySI/vth/issues/1155).
@@ -99,5 +156,9 @@ The full list of what DNSE offers and what vth uses is in
 - DNSE lists today's orders only. vth keeps the fills it has read.
 - A holding that cannot be read is an error. It is never shown as zero or left out.
 - An event of the stream only tells vth to read the account again. No fill is taken from an event.
-- This version was tested on recorded answers with made-up numbers, not on DNSE's own servers. That DNSE's sandbox
-  answers these reads without a trading token is not proven yet.
+- An order with a price between two steps of 100 VND or a size that is no whole lot is refused. It is never rounded.
+- When no clear answer comes to an order, vth shows its state as unknown and never sends it again. Look for it in
+  DNSE's sandbox before you order again.
+- The sandbox gives no list of executions, so vth books a fill when the order is finished: filled, or cancelled after
+  a part.
+- This version was tested on recorded answers with made-up numbers, not on DNSE's own servers.

@@ -7,9 +7,10 @@ description: Build or change a vth community connector entry in this folder, fro
 
 ## Purpose
 
-This package reads a DNSE account for vth: `dnse-lightspeed-api-v2` a real one, for good, and
-`dnse-lightspeed-api-v2-sandbox` one on DNSE's sandbox. It reads balances, positions, orders, fills and events
-through the core's connector contract and sends no order. It lives in its own repository and is checked as
+This package reads a DNSE account for vth through the core's connector contract: balances, positions, orders,
+fills and events. `dnse-lightspeed-api-v2` reads a real account, sends `GET` only and never orders.
+`dnse-lightspeed-api-v2-sandbox` reads one on DNSE's sandbox; only this one also places and cancels orders, with
+test money. It lives in its own repository and is checked as
 `connector/kimnt93/dnse-lightspeed-api-v2` of EquitySI/vth-community. `vth plugins install` installs it.
 
 ## When to use
@@ -24,9 +25,12 @@ entry points in `vector_trading.connectors`), `src/vth/community_kimnt93/dnse_li
 
 - A connector class with `id`, `name`, `version`, `description`, `contract_revision = 2`,
   `capabilities`, and `hosts` and `base_urls` per `Environment`.
-- One class serves one environment: `live.py` `LIVE`, `sandbox.py` `SANDBOX`. Both have
-  `supports_orders = False`. The live one keeps it for good. Both sign in with the key alone (`key.py`), send
-  `GET` only and never a `/registration/` address. The core's table of the connectors that may order has no row for its id.
+- One class serves one environment: `live.py` `LIVE`, `sandbox.py` `SANDBOX`.
+- The live one has `supports_orders = False` and keeps it for good. It signs in with the key alone (`key.py`), sends
+  `GET` only and never a `/registration/` address. The core's table of the connectors that may order has no row for
+  its id.
+- The sandbox one has `supports_orders = True` and a row in that table. It signs in with the key and the one-time
+  code. Its only writes are the two `/registration/` calls, one order and one cancel, to `sb-openapi.dnse.com.vn`.
 - `reads.py` lists every request with the side that may send it. A request without a row is refused before it
   is made. A new request needs a row there and in the table of `README.md`.
 - `stream.py` holds the words of the event stream. An event starts a read; it never carries a fill.

@@ -6,6 +6,7 @@ import asyncio
 import re
 import tomllib
 from collections.abc import Awaitable, Callable
+from datetime import timedelta
 from decimal import Decimal
 from pathlib import Path
 from typing import Any
@@ -17,11 +18,14 @@ from vector_trading.connectors.errors import (
     AccountHalted,
     AuthFailed,
     ConnectorConfigError,
+    ConnectorError,
+    OrderRejected,
     RateLimited,
+    UnknownOrderState,
     VenueUnavailable,
 )
 from vector_trading.connectors.models import Environment
-from venue import CLASSES, FIELDS, LIVE, SANDBOX, Venue, error, sign_in
+from venue import CLASSES, CODE, FIELDS, LIVE, ORDER, SANDBOX, Venue, error, order, sign_in
 
 from vth.community_kimnt93.dnse_lightspeed_api_v2._dnse import testing
 from vth.community_kimnt93.dnse_lightspeed_api_v2.reads import ENDPOINTS, Endpoint, Side
@@ -43,31 +47,48 @@ NOT_ON_SANDBOX = {
 }
 
 
-async def _use(connector: Any, path: str) -> Any:
-    """The call of the connector that sends the request ``path``."""
-    calls: dict[str, Callable[[], Awaitable[Any]]] = {
-        "/accounts": lambda: connector.auth(dict(FIELDS)),
-        "/market/instruments": connector.instruments,
-        "/price/{symbol}/quotes/latest": lambda: connector.quote("ACB"),
-        "/accounts/{accountNo}/orders": connector.open_orders,
-        "/accounts/{accountNo}/orders/{orderId}": lambda: connector.fills_since(None),
-        "/accounts/{accountNo}/executions/{orderId}": lambda: connector.fills_since(None),
+async def _use(connector: Any, row: Endpoint) -> Any:
+    """The call of the connector that sends the request ``row``."""
+    calls: dict[tuple[str, str], Callable[[], Awaitable[Any]]] = {
+        ("GET", "/accounts"): lambda: connector.auth(dict(FIELDS)),
+        ("GET", "/market/instruments"): connector.instruments,
+        ("GET", "/price/{symbol}/quotes/latest"): lambda: connector.quote("ACB"),
+        ("GET", "/accounts/{accountNo}/orders"): connector.open_orders,
+        ("GET", "/accounts/{accountNo}/orders/{orderId}"): lambda: connector.fills_since(None),
+        ("GET", "/accounts/{accountNo}/executions/{orderId}"): lambda: connector.fills_since(None),
+        ("POST", "/registration/send-email-otp"): lambda: connector.auth({"otp_type": "email_otp"}),
+        ("POST", "/registration/trading-token"): lambda: connector.auth(dict(CODE)),
+        ("POST", "/accounts/{accountNo}/orders"): lambda: connector.submit(ORDER),
+        ("DELETE", "/accounts/{accountNo}/orders/{orderId}"): lambda: connector.cancel("open"),
     }
-    return await calls.get(path, connector.account)()
+    return await calls.get((row.method, row.path), connector.account)()
 
 
-async def _before(venue: Venue, path: str) -> Any:
-    """A connector that is ready to send ``path``: signed in, or about to."""
-    if path != "/accounts":
-        return await venue.signed_in()
+async def _before(venue: Venue, row: Endpoint) -> Any:
+    """A connector that is ready to send ``row``: signed in, or about to; an order for a cancel."""
+    if row.path != "/accounts" and "registration" not in row.path:
+        connector = await venue.signed_in()
+        if row.method == "DELETE":
+            await connector.submit(order("open"))
+        return connector
     connector = venue.connector()
     await connector.connect()
+    if row.path != "/accounts":
+        await connector.auth(dict(FIELDS))
     return connector
 
 
 async def _round(venue: Venue) -> None:
-    """All that vth asks of an account."""
-    connector = await venue.signed_in()
+    """All that vth asks of an account, and on the sandbox an order and its cancel."""
+    if venue.side is Side.SANDBOX:
+        connector = venue.connector()
+        await connector.connect()
+        for inputs in (FIELDS, {"otp_type": "email_otp"}, CODE):
+            await connector.auth(dict(inputs))
+        await connector.submit(ORDER)
+        await connector.cancel(ORDER.client_order_id)
+    else:
+        connector = await venue.signed_in()
     await connector.account()
     await connector.open_orders()
     await connector.fills_since(None)
@@ -90,45 +111,46 @@ def test_a_full_round_sends_exactly_the_rows_of_its_side(side: Side) -> None:
     asyncio.run(_round(venue))
     assert venue.rows() == {row for row in ENDPOINTS if side in row.side}
     assert {r.url.host for r in venue.requests} == set(venue.cls.hosts[venue.environment])
-    assert not any("trading-token" in r.headers for r in venue.requests)
+    assert venue.requests[0].url.path == "/accounts"
+    assert not any(testing.API_SECRET in f"{r.url}{r.headers}{r.content!r}" for r in venue.requests)
 
 
-@BOTH
-def test_both_sides_send_get_only_and_start_with_the_accounts(side: Side) -> None:
-    venue = Venue(side)
+def test_the_live_side_sends_get_only_and_no_trading_token() -> None:
+    venue = Venue(Side.LIVE)
     venue.order()
     asyncio.run(_round(venue))
     assert {r.method for r in venue.requests} == {"GET"}
-    assert venue.requests[0].url.path == "/accounts"
-    assert not any("registration" in r.url.path for r in venue.requests)
-    assert not any(r.content for r in venue.requests)
-    assert {row.method for row in ENDPOINTS} == {"GET"} and len(ENDPOINTS) == 11
-    assert not any("registration" in row.path for row in ENDPOINTS)
+    assert not any("registration" in r.url.path or r.content for r in venue.requests)
+    assert not any("trading-token" in r.headers for r in venue.requests)
+    assert {row.method for row in ENDPOINTS if Side.LIVE in row.side} == {"GET"}
 
 
-@BOTH
-@pytest.mark.parametrize(
-    ("method", "path"),
-    [
+def test_the_sandbox_sends_the_trading_token_with_the_order_and_the_cancel_only() -> None:
+    venue = Venue(Side.SANDBOX)
+    asyncio.run(_round(venue))
+    writes = [r for r in venue.requests if r.method != "GET"]
+    assert [(r.method, r.url.path) for r in writes] == [
         ("POST", "/registration/send-email-otp"),
         ("POST", "/registration/trading-token"),
         ("POST", "/accounts/0000000001/orders"),
         ("DELETE", "/accounts/0000000001/orders/1001"),
-        ("PUT", "/accounts/0000000001/orders/1001"),
-        ("POST", "/accounts"),
-        ("GET", "/registration/send-email-otp"),
-        ("GET", "/price/../accounts"),
-        ("GET", "/price/../quotes/latest"),
-        ("GET", "/accounts/"),
-        ("GET", "https://example.com/accounts"),
-    ],
-)
-def test_no_side_sends_another_request(side: Side, method: str, path: str) -> None:
+    ]
+    assert [r for r in venue.requests if "trading-token" in r.headers] == writes[2:]
+    assert [bool(r.content) for r in writes] == [False, True, True, False]
+    assert {r.url.host for r in venue.requests} == {"sb-openapi.dnse.com.vn"}
+    rows = [row for row in ENDPOINTS if row.method != "GET"]
+    assert len(rows) == 4 and len(ENDPOINTS) == 15
+    assert all(row.side is Side.SANDBOX for row in rows)
+
+
+def _refuses(side: Side, method: str, path: str, *, trading: bool) -> None:
+    """The request is refused by the connector itself, and nothing leaves."""
+
     async def work() -> None:
         connector = await venue.signed_in()
         venue.requests.clear()
         with pytest.raises(AccountHalted) as refused:
-            await connector._call(method, path)
+            await connector._call(method, path, trading=trading)
         assert refused.value.details["reason"] == ORDERS_REFUSED
 
     venue = Venue(side)
@@ -137,17 +159,46 @@ def test_no_side_sends_another_request(side: Side, method: str, path: str) -> No
 
 
 @BOTH
-@pytest.mark.parametrize(("method", "tail"), [("POST", "/orders"), ("DELETE", "/orders/1001")])
-def test_no_side_sends_an_order_or_a_cancel(side: Side, method: str, tail: str) -> None:
-    async def work() -> None:
-        connector = await venue.signed_in()
-        venue.requests.clear()
-        with pytest.raises(AccountHalted):
-            await connector._call(method, "/accounts/0000000001" + tail, trading=True)
+@pytest.mark.parametrize("trading", [False, True], ids=["no-token", "token"])
+@pytest.mark.parametrize(
+    ("method", "path"),
+    [
+        ("PUT", "/accounts/0000000001/orders/1001"),
+        ("POST", "/accounts"),
+        ("DELETE", "/accounts/0000000001/orders"),
+        ("DELETE", "/accounts/0000000001/orders/1001/"),
+        ("GET", "/registration/send-email-otp"),
+        ("GET", "/price/../accounts"),
+        ("GET", "/price/../quotes/latest"),
+        ("GET", "/accounts/"),
+        ("GET", "https://example.com/accounts"),
+        ("POST", "https://openapi.dnse.com.vn/accounts/0000000001/orders"),
+    ],
+)
+def test_no_side_sends_another_request(side: Side, method: str, path: str, trading: bool) -> None:
+    _refuses(side, method, path, trading=trading)
 
-    venue = Venue(side)
-    asyncio.run(work())
-    assert venue.requests == []
+
+WRITES = [
+    ("POST", "/registration/send-email-otp", False),
+    ("POST", "/registration/trading-token", False),
+    ("POST", "/accounts/0000000001/orders", True),
+    ("DELETE", "/accounts/0000000001/orders/1001", True),
+]
+
+
+@pytest.mark.parametrize("trading", [False, True], ids=["no-token", "token"])
+@pytest.mark.parametrize(("method", "path"), [write[:2] for write in WRITES])
+def test_the_live_side_refuses_the_four_writes(method: str, path: str, trading: bool) -> None:
+    _refuses(Side.LIVE, method, path, trading=trading)
+
+
+@pytest.mark.parametrize(("method", "path", "trading"), [*WRITES, ("GET", "/accounts", False)])
+def test_the_sandbox_adds_the_token_to_no_other_request(
+    method: str, path: str, trading: bool
+) -> None:
+    """The token with another row, or an order without it, is refused."""
+    _refuses(Side.SANDBOX, method, path, trading=not trading)
 
 
 def test_the_manifest_the_code_and_the_readme_name_the_same_hosts_and_requests() -> None:
@@ -178,22 +229,26 @@ def _served() -> list[tuple[Any, Environment]]:
 @pytest.mark.parametrize(("side", "row"), ROWS)
 def test_the_recorded_answer_is_read(side: Side, row: Endpoint) -> None:
     async def work() -> Any:
-        connector = await _before(venue, row.path)
+        connector = await _before(venue, row)
         venue.requests.clear()
         if side is Side.SANDBOX and row.path == "/market/instruments":
             with pytest.raises(ConnectorConfigError, match="the sandbox has no market data"):
-                await _use(connector, row.path)
+                await _use(connector, row)
             return None
-        return await _use(connector, row.path)
+        return await _use(connector, row)
 
     venue = Venue(side)
-    order = venue.order(filled="executions" in row.path or "{orderId}" in row.path)
+    number = venue.order(filled="{orderId}" in row.path)
     answer = asyncio.run(work())
     assert row in venue.rows()
-    if row.path.endswith("/orders"):
-        assert [state.venue_order_id for state in answer] == [order]
-    if "{orderId}" in row.path:
-        assert [fill.fill_id for fill in answer.fills] == [f"{order}-100"]
+    if row.method == "POST" and row.trading:
+        assert (answer.client_order_id, answer.venue_order_id) == (ORDER.client_order_id, "1002")
+    elif row.method != "GET":
+        assert (answer is None) is ("send-email" not in row.path)
+    elif row.path.endswith("/orders"):
+        assert [state.venue_order_id for state in answer] == [number]
+    elif "{orderId}" in row.path:
+        assert [fill.fill_id for fill in answer.fills] == [f"{number}-100"]
     if row.path == "/price/{symbol}/quotes/latest":
         assert answer.bid > 0 and answer.ask > 0
     if side is Side.LIVE and row.path == "/market/instruments":
@@ -204,12 +259,12 @@ def test_the_recorded_answer_is_read(side: Side, row: Endpoint) -> None:
 @pytest.mark.parametrize(("side", "row"), ROWS)
 def test_a_used_up_limit_is_a_rate_limit(side: Side, row: Endpoint, kind: str) -> None:
     async def work() -> None:
-        connector = await _before(venue, row.path)
+        connector = await _before(venue, row)
         signed_in, step = connector.authenticated, connector.next_step()
         venue.requests.clear()
         venue.answer = lambda r: error(kind) if row.matches(r.method, r.url.path) else None
         with pytest.raises(RateLimited):
-            await _use(connector, row.path)
+            await _use(connector, row)
         # The sign-in stays where it was, and nothing is sent a second time.
         assert connector.authenticated is signed_in and connector.next_step() == step
         assert sum(row.matches(r.method, r.url.path) for r in venue.requests) == 1
@@ -222,17 +277,21 @@ def test_a_used_up_limit_is_a_rate_limit(side: Side, row: Endpoint, kind: str) -
 @pytest.mark.parametrize(("side", "row"), ROWS)
 def test_a_404_is_said_and_is_no_empty_answer(side: Side, row: Endpoint) -> None:
     async def work() -> None:
-        connector = await _before(venue, row.path)
+        connector = await _before(venue, row)
         venue.answer = lambda r: error("not_found") if row.matches(r.method, r.url.path) else None
         if side is Side.SANDBOX and row.path in NOT_ON_SANDBOX - {"/market/instruments"}:
-            answer = await _use(connector, row.path)
+            answer = await _use(connector, row)
             if "executions" in row.path:  # the fill comes from the order's own detail
                 assert [fill.qty for fill in answer.fills] == [Decimal("100")]
             else:  # buying power needs no price band
                 assert answer.buying_power > 0
             return
-        with pytest.raises(ConnectorConfigError):
-            await _use(connector, row.path)
+        wrong: type[ConnectorError] = ConnectorConfigError
+        if row.method != "GET":
+            wrong = OrderRejected if row.method == "POST" else UnknownOrderState
+            wrong = AuthFailed if "registration" in row.path else wrong
+        with pytest.raises(wrong):
+            await _use(connector, row)
 
     venue = Venue(side)
     venue.order()
@@ -297,8 +356,7 @@ def _holdings(venue: Venue, body: dict[str, Any]) -> list[str]:
 # ---------------------------------------------------------------------------- the sign-in
 
 
-@BOTH
-def test_the_sign_in_is_the_key_alone(side: Side) -> None:
+def test_the_sign_in_of_the_live_side_is_the_key_alone() -> None:
     async def work() -> None:
         connector = venue.connector()
         await connector.connect()
@@ -311,9 +369,28 @@ def test_the_sign_in_is_the_key_alone(side: Side) -> None:
         names = [check.name for check in await connector.doctor()]
         assert "otp_method" not in names and "trading_token" not in names
 
-    venue = Venue(side)
+    venue = Venue(Side.LIVE)
     asyncio.run(work())
     assert {r.url.path for r in venue.requests} == {"/accounts"}
+
+
+def test_the_sign_in_of_the_sandbox_is_the_key_and_the_code() -> None:
+    """DNSE is asked to send a code only when the person leaves the code empty."""
+
+    async def work() -> None:
+        connector = venue.connector()
+        await connector.connect()
+        assert (await connector.auth(dict(FIELDS))).id == "otp" and not connector.authenticated
+        assert [r.url.path for r in venue.requests] == ["/accounts"]
+        assert (await connector.auth({"otp_type": "email_otp"})).id == "otp"
+        assert venue.requests[-1].url.path == "/registration/send-email-otp"
+        assert await connector.auth(dict(CODE)) is None and connector.authenticated
+        assert connector.session_expires_at == venue.mock.clock() + timedelta(hours=8)
+        checks = {check.name: check.ok for check in await connector.doctor()}
+        assert checks["otp_method"] and checks["trading_token"]
+
+    venue = Venue(Side.SANDBOX)
+    asyncio.run(work())
 
 
 @BOTH
