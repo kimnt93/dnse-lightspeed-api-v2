@@ -1,9 +1,11 @@
-"""The sign-in with the key and the secret alone: no one-time code and no trading token."""
+"""The sign-in with the key and the secret alone: no one-time code, no trading token, no order."""
 
 from __future__ import annotations
 
-from typing import TYPE_CHECKING, Any, ClassVar
+from dataclasses import replace
+from typing import TYPE_CHECKING, Any, ClassVar, NoReturn
 
+from vector_trading.connectors.errors import ORDERS_REFUSED, AccountHalted
 from vector_trading.connectors.models import AuthKind, AuthStep
 
 from ._dnse.base import CREDENTIALS_STEP
@@ -13,7 +15,7 @@ if TYPE_CHECKING:
     from collections.abc import Mapping
     from datetime import datetime
 
-    from vector_trading.connectors.models import Check
+    from vector_trading.connectors.models import Check, OrderAck, OrderRequest
 
     from ._dnse.wire import TradingSession
 
@@ -28,7 +30,7 @@ _SIGNED_IN = AuthStep(
 
 
 class KeySignIn(DnseReads):
-    """One step; a new process signs in again with the stored key."""
+    """One step; a new process signs in again with the stored key. It takes no order."""
 
     auth_steps: ClassVar[tuple[AuthStep, ...]] = (CREDENTIALS_STEP, _SIGNED_IN)
 
@@ -57,10 +59,36 @@ class KeySignIn(DnseReads):
     def drop_session(self) -> None:
         """There is no session to drop: the core signs in again with the stored key."""
 
+    def _refuse_orders(self) -> NoReturn:
+        raise AccountHalted(
+            f"connector '{self.id}' reads the account only. Nothing was sent. Use DNSE's own "
+            "app to place or cancel an order.",
+            reason=ORDERS_REFUSED,
+        )
+
+    def require_order_session(self) -> None:
+        """No session is one for orders."""
+        self._refuse_orders()
+
+    async def submit(self, order: OrderRequest) -> OrderAck:
+        """Refused; nothing is sent."""
+        self._refuse_orders()
+
+    async def cancel(self, client_order_id: str) -> None:
+        """Refused; nothing is sent."""
+        self._refuse_orders()
+
     async def doctor(self) -> list[Check]:
-        """The checks of the shared flow without those of the one-time code and the token."""
+        """The checks of the shared flow without those of the one-time code and the token;
+        ``permissions`` speaks of reading."""
         return [
-            check
+            replace(
+                check,
+                detail="a DNSE sub-account is available to read" if check.ok else check.detail,
+                fix="Open a sub-account at DNSE.",
+            )
+            if check.name == "permissions"
+            else check
             for check in await super().doctor()
             if check.name not in ("otp_method", "trading_token")
         ]

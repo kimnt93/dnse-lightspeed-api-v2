@@ -123,8 +123,7 @@ async def _order_on_the_sandbox(service: ConnectorService, tape: Tape) -> None:
     await service.auth(SANDBOX, {})
     code = {"otp_type": "email_otp", "passcode": testing.OTP_CODE}
     assert (await service.auth(SANDBOX, code))["authenticated"]
-    order = replace(ORDER, limit_price=Decimal("25000"))
-    assert (await service.submit(SANDBOX, order, dry_run=False))["ack"]["venue_order_id"]
+    assert (await service.submit(SANDBOX, ORDER, dry_run=False))["ack"]["venue_order_id"]
     sent = [r for r in tape.requests if r.method == "POST" and r.url.path.endswith("/orders")]
     assert [r.url.host for r in sent] == ["sb-openapi.dnse.com.vn"]
     assert {r.url.host for r in tape.requests} == {"sb-openapi.dnse.com.vn"}
