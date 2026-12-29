@@ -36,7 +36,6 @@ from dataclasses import replace
 from datetime import datetime, timedelta, timezone
 from decimal import Decimal
 from email.utils import format_datetime, parsedate_to_datetime
-from functools import lru_cache
 from typing import TYPE_CHECKING, Any, NamedTuple
 from urllib.parse import quote, urlparse
 
@@ -213,8 +212,12 @@ _SYMBOL = re.compile(r"[A-Z0-9]{1,32}")
 #: and ``pp0Buy``, the only field read, is an amount of VND (NOTES.md, "Buying power").
 _PPSE_PRICE = Decimal("23000")
 _NO_MARKET_DATA = "the sandbox has no market data"
-#: The shipped profiles of the three exchanges a DNSE stock can be listed on.
-_STOCK_PROFILES = ("vn_stock_hose", "vn_stock_hnx", "vn_stock_upcom")
+#: Tick (VND) and lot (shares) of a stock without market data (DNO-R20): its exchange is unknown, and a
+#: multiple of the coarsest step is valid on HOSE, HNX and UPCOM. The ticks are 10, 100 and 100 and each lot
+#: is 100. Source: the plugins ``profile/equitysi/vn-stock-hose``, ``vn-stock-hnx`` and ``vn-stock-upcom``,
+#: the same values as the files of these names that the core shipped until EquitySI/vth#1335.
+_COARSEST_TICK = Decimal("100")
+_COARSEST_LOT = Decimal("100")
 _STOCK_SYMBOL = re.compile(r"[A-Z0-9]{3}")
 
 
@@ -237,26 +240,6 @@ class _Passed(NamedTuple):
 
 class _NotOnSandbox(ConnectorConfigError):
     """A 404 of a read the sandbox does not serve; the same error as any 404 when not handled."""
-
-
-@lru_cache(maxsize=1)
-def _profile_rules() -> tuple[Decimal, Decimal]:
-    """Tick and lot of the shipped Vietnamese stock profiles: the coarsest of the exchanges.
-
-    Without market data the exchange of a symbol is unknown, and a multiple of the coarsest step is
-    valid on each of them. A profile of the user never counts.
-    """
-    from vector_trading.services.profiles import BUILTIN_DIR, parse_profile
-
-    found = [
-        parse_profile((BUILTIN_DIR / f"{name}.yaml").read_text(encoding="utf-8"))
-        for name in _STOCK_PROFILES
-    ]
-    tick, lot = (
-        max(Decimal(str(getattr(item, name))) for item in found)
-        for name in ("tick_size", "lot_size")
-    )
-    return Decimal(f"{tick.normalize():f}"), Decimal(f"{lot.normalize():f}")
 
 
 class DnseBase(VenueBase):
@@ -804,11 +787,10 @@ class DnseBase(VenueBase):
         try:
             return await self._instruments({"securityGroupId": "ST"})
         except _NotOnSandbox as missing:
-            tick, lot = _profile_rules()
             raise ConnectorConfigError(
                 f"account '{self._account_key}' has no list of instruments: {_NO_MARKET_DATA}. A "
-                f"LIMIT order still works for any stock: tick {tick} VND and lot {lot} come from "
-                "the shipped Vietnamese stock profiles.",
+                f"LIMIT order still works for any stock: tick {_COARSEST_TICK} VND and lot "
+                f"{_COARSEST_LOT} come from the shipped Vietnamese stock profiles.",
                 field="instruments",
                 details=missing.details,
             ) from None
@@ -840,7 +822,8 @@ class DnseBase(VenueBase):
             listed = await self._instruments({"symbol": symbol})
         except _NotOnSandbox:
             self._unlisted.add(symbol)
-            listed = [wire.unlisted(symbol, *_profile_rules())] if _is_stock(symbol) else []
+            coarsest = wire.unlisted(symbol, _COARSEST_TICK, _COARSEST_LOT)
+            listed = [coarsest] if _is_stock(symbol) else []
         for item in listed:
             if item.symbol == symbol:
                 return item

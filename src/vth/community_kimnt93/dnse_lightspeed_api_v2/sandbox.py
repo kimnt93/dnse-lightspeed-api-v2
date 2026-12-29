@@ -38,7 +38,7 @@ class DnseLightspeedApiV2Sandbox(DnseStream):
 
     id: ClassVar[str] = "dnse-lightspeed-api-v2-sandbox"
     name: ClassVar[str] = "DNSE Lightspeed API v2 (sandbox)"
-    version: ClassVar[str] = "2.1.1"
+    version: ClassVar[str] = "2.1.2"
     description: ClassVar[str] = (
         "An account on DNSE's sandbox: cash, holdings, orders, fills and account events. "
         "Places and cancels limit orders for the day. Test money only."

@@ -1,4 +1,4 @@
-"""The rules of an order, LSO-R1 to LSO-R11 and DNO-R1 to DNO-R19, each with its allowed and its
+"""The rules of an order, LSO-R1 to LSO-R11 and DNO-R1 to DNO-R20, each with its allowed and its
 refused case.
 
 They run through vth's connector service, which every command and tool uses, on scratch homes and DNSE's
@@ -4293,3 +4293,13 @@ def test_dno_r16_through_the_service_a_page_that_names_an_order_moves_no_state(
     mock = accounts.venue.mock
     Partly(accounts, listed)
     run(work())
+
+
+# --------------------------------- DNO-R20: without market data the tick is 100 VND and the lot 100
+
+
+@pytest.mark.parametrize("shipped", [False, True], ids=["no profile", "profiles of other steps"])
+def test_dno_r20_an_order_without_market_data(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, shipped: bool
+) -> None:
+    run(testing.an_order_without_market_data(SANDBOX, monkeypatch, tmp_path, shipped=shipped))

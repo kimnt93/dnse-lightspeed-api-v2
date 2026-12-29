@@ -117,6 +117,7 @@ connection and the answer to a sign-in names 100: the lower one counts, two for 
 | DNO-R17: a waiting order delays the read of the fills only | `test_only_the_fills_wait` in `test_order_rules.py`; `test_a_page_that_ends_early_sends_the_requests_of_a_whole_one` in `test_requests.py` |
 | DNO-R18: a fill from the order detail is returned only for an order that is finished in the order list, with the quantity the list names: `quantity` when filled, else `fillQuantity` | `test_the_detail_and_the_list_name_one_quantity` and `test_dno_r18_*` in `test_order_rules.py` |
 | DNO-R19: an execution of an open order is in the page only up to the quantity of the list, for less than 2 minutes after its own time | `test_an_open_order_gives_what_the_list_names` and `test_dno_r19_*` in `test_order_rules.py` |
+| DNO-R20: without market data an order is checked with tick 100 VND and lot 100, whatever profiles the core ships | `test_dno_r20_*` in `test_order_rules.py` |
 | a caller that asks the check before it stores and sends stores no refused order | `test_a_caller_that_checks_first_stores_no_refused_order` in `test_order_rules.py` |
 | a 404, a 429 and a 403 `OA-401` are named for what they are on every request | `test_requests.py` |
 | missing market data, an unknown list of holdings and an unreadable number are errors | `test_requests.py` |

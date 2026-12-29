@@ -3,4 +3,4 @@ its scripts/check_entry.py and the core (EquitySI/vth) at that commit's CORE_REV
 public; no credential is needed. Move the revision forward to check against a newer catalog.
 
 repository https://github.com/EquitySI/vth-community
-revision 9da21534a8f081d9f78afd7133df068965196895
+revision 7d2479b806b8ebf985e9ea787c767dffa9d812ad

@@ -32,7 +32,7 @@ class DnseLightspeedApiV2(KeySignIn, DnseStream):
 
     id: ClassVar[str] = "dnse-lightspeed-api-v2"
     name: ClassVar[str] = "DNSE Lightspeed API v2"
-    version: ClassVar[str] = "2.1.1"
+    version: ClassVar[str] = "2.1.2"
     description: ClassVar[str] = (
         "Reads a real DNSE account: cash, holdings, orders, fills, quotes and account events. "
         "It never places or cancels an order."

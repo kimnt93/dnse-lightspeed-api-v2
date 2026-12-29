@@ -49,6 +49,7 @@ from vector_trading.connectors.models import (  # type: ignore[import-untyped, u
     TimeInForce,
 )
 
+from . import base as _connector
 from .base import API_VERSION, CHALLENGE_TTL, DnseBase
 from .base import DnseBase as DnseSandbox  # the package's own suite names its class
 from .wire import SANDBOX_HOST, sign
@@ -71,6 +72,7 @@ __all__ = [
     "NoAnswerCase",
     "Recorded",
     "WantedPage",
+    "an_order_without_market_data",
     "fixture",
     "nothing_is_passed",
     "the_account_command_names_a_missing_field",
@@ -1606,6 +1608,104 @@ async def the_sandbox_answers_in_its_real_shape(
     event = mock.order_event(number)
     _is_a_seen_event(event)
     assert event["order"]["createdDate"][:23] == answer["createdDate"][:23]
+
+
+# ------------------------------------------------------------- an order for a stock without market data
+
+#: A stock profile as the core shipped it, with other steps than those of the exchanges.
+_OTHER_STEPS = """market_id: {name}
+currency: VND
+timezone: Asia/Ho_Chi_Minh
+trading_sessions: ["09:00-11:30", "13:00-14:45"]
+weekmask: "1111100"
+trading_days_per_year: 250
+allow_short: false
+max_leverage: 1.0
+lot_size: 1
+min_notional: 0
+tick_size: 10.0
+taker_fee_bps: 15.0
+maker_fee_bps: 15.0
+"""
+
+
+async def an_order_without_market_data(
+    connector_class: type[Any],
+    monkeypatch: pytest.MonkeyPatch,
+    folder: Path,
+    *,
+    shipped: bool,
+    cases: int = 300,
+) -> None:
+    """DNO-R20: without market data the tick is 100 VND and the lot 100, whatever profiles the core ships.
+
+    ``folder`` stands in for the core's own profile folder: empty, or with ``shipped`` with three stock
+    profiles of tick 10 and lot 1.
+    """
+    if shipped:
+        for name in ("vn_stock_hose", "vn_stock_hnx", "vn_stock_upcom"):
+            (folder / f"{name}.yaml").write_text(_OTHER_STEPS.format(name=name), "utf-8")
+    monkeypatch.setattr("vector_trading.services.profiles.BUILTIN_DIR", folder)
+    for kept in vars(_connector).values():
+        if hasattr(kept, "cache_clear"):  # nothing that an earlier test read counts
+            kept.cache_clear()
+
+    line = SeenTape(DnseMock(as_seen=True))
+    config = ConnectorConfig(
+        connector_id=connector_class.id,
+        account="main",
+        environment=Environment.SANDBOX,
+        fields={"api_key": API_KEY, "api_secret": API_SECRET},
+    )
+
+    def order(name: str, qty: int, price: int) -> OrderRequest:
+        return OrderRequest(
+            name, "ACB", Side.BUY, OrderType.LIMIT, Decimal(qty), Decimal(price), TimeInForce.DAY
+        )
+
+    def sent() -> list[dict[str, Any]]:
+        return [body for _, body in line.said("POST", rf"{_NUMBER}/orders")]
+
+    async with httpx.AsyncClient(
+        base_url=connector_class.base_urls[Environment.SANDBOX],
+        transport=httpx.MockTransport(line.handler),
+    ) as http:
+        connector = connector_class(config, http=http, clock=line.mock.clock)
+        await connector.connect()
+        await connector.auth({"api_key": API_KEY, "api_secret": API_SECRET})
+        await connector.auth(dict(_CODE))
+
+        await connector.submit(order("sent", 100, 25_000))
+        assert [(row["symbol"], row["quantity"], row["price"]) for row in sent()] == [
+            ("ACB", 100, 25_000)
+        ]
+        assert {status for status, _ in line.said("GET", "/market/instruments")} == {404}
+
+        for name, qty, price, problem in (
+            ("part of a lot", 150, 25_000, ("qty", "qty 150 is not a multiple of step_size 100.")),
+            (
+                "between two ticks",
+                100,
+                25_050,
+                ("limit_price", "limit_price 25050 is not a multiple of tick_size 100."),
+            ),
+        ):
+            for ask in (connector.check_order, connector.submit):
+                code, refused = await _ended(ask(order(name, qty, price)))
+                assert code == "ORDER_CONSTRAINT", (name, code)
+                said = [(row["field"], row["message"]) for row in refused.problems]
+                assert said == [problem], name
+        assert len(sent()) == 1
+
+        rng = random.Random(5536)  # noqa: S311 - drawn cases, no secret
+        for number in range(cases):
+            qty = rng.choice((1, 10, 50, 100)) * rng.randint(1, 60)
+            price = rng.choice((1, 10, 50, 100)) * rng.randint(100, 900)
+            code, _ = await _ended(connector.check_order(order(f"case{number}", qty, price)))
+            fits = qty % 100 == 0 and price % 100 == 0
+            assert (code == "ok") is fits, (qty, price, code)
+            assert fits or code == "ORDER_CONSTRAINT", (qty, price, code)
+        assert len(sent()) == 1
 
 
 async def the_sandbox_through_the_service(
