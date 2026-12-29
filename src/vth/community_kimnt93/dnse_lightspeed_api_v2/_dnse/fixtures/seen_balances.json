@@ -1,0 +1,27 @@
+{
+  "request": {
+    "method": "GET",
+    "path": "/accounts/0000000001/balances"
+  },
+  "response": {
+    "status": 200,
+    "body": {
+      "stock": {
+        "totalCash": 100000000,
+        "availableCash": 90000000,
+        "depositInterest": 0,
+        "totalDebt": 0,
+        "depositFeeAmount": 0,
+        "secureAmount": 10000000,
+        "orderSecured": 10000000,
+        "withdrawableCash": 90000000,
+        "cashDividendReceiving": 0
+      },
+      "derivative": {
+        "totalCash": 7000000,
+        "availableCash": 6000000,
+        "totalDebt": 5000000
+      }
+    }
+  }
+}

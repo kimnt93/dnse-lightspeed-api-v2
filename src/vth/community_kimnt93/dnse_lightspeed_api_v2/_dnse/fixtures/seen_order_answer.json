@@ -1,0 +1,34 @@
+{
+  "request": {
+    "method": "POST",
+    "path": "/accounts/0000000001/orders",
+    "query": "marketType=STOCK&orderCategory=NORMAL",
+    "body": {
+      "symbol": "ACB",
+      "side": "NB",
+      "orderType": "LO",
+      "quantity": 100,
+      "price": 25000,
+      "loanPackageId": 2001
+    }
+  },
+  "response": {
+    "status": 200,
+    "body": {
+      "id": "1002",
+      "accountNo": "0000000001",
+      "orderCategory": "NORMAL",
+      "marketType": "STOCK",
+      "symbol": "ACB",
+      "side": "NB",
+      "orderType": "LO",
+      "orderStatus": "Pending",
+      "price": 25000,
+      "quantity": 100,
+      "loanPackageId": 2001,
+      "transDate": "2026-03-24",
+      "createdDate": "2026-03-24T03:00:00.000000000Z",
+      "modifiedDate": "2026-03-24T03:00:00.000000000Z"
+    }
+  }
+}

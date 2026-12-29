@@ -1,0 +1,40 @@
+{
+  "request": {
+    "method": "GET",
+    "path": "/accounts/0000000001/positions",
+    "query": "marketType=STOCK"
+  },
+  "response": {
+    "status": 200,
+    "body": {
+      "deals": [
+        {
+          "id": 3001,
+          "symbol": "ACB",
+          "accountNo": "0000000001",
+          "status": "OPEN",
+          "loanPackageId": 2001,
+          "side": "BUY",
+          "accumulateQuantity": 100,
+          "tradeQuantity": 100,
+          "closedQuantity": 0,
+          "openQuantity": 100,
+          "costPrice": 25000,
+          "averageCostPrice": 25000,
+          "averageClosePrice": 0,
+          "marketPrice": 26000,
+          "breakEvenPrice": 25000,
+          "realizedProfit": 0,
+          "unrealizedProfit": 100000,
+          "investorId": "0000000000",
+          "createdDate": "2026-03-23T03:00:10.000Z",
+          "modifiedDate": "2026-03-23T03:00:10.000Z"
+        }
+      ],
+      "pageIndex": 0,
+      "pageNumber": 1,
+      "pageSize": 20,
+      "total": 1
+    }
+  }
+}

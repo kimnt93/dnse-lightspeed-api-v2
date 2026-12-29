@@ -106,7 +106,7 @@ class Home:
 def installed(tmp_path_factory: pytest.TempPathFactory) -> Home:
     home = Home(tmp_path_factory.mktemp("functional"))
     done = home.run("install")
-    assert (done["status"], done["after"]["version"]) == ("changed", "2.1.0"), done
+    assert (done["status"], done["after"]["version"]) == ("changed", "2.1.1"), done
     return home
 
 
@@ -160,10 +160,18 @@ def test_add_sign_in_read_follow_and_remove(installed: Home, side: str, demo_onl
     assert said["accounts"] == []
 
 
-@pytest.mark.parametrize("demo_only", [False, True], ids=["any-account", "demo-only-mode"])
-def test_order_on_the_sandbox(installed: Home, demo_only: bool, tmp_path: Path) -> None:
+@pytest.mark.parametrize(
+    ("demo_only", "prices"),
+    [(False, True), (True, True), (False, False)],
+    ids=["any-account", "demo-only-mode", "as-the-sandbox-answers"],
+)
+def test_order_on_the_sandbox(
+    installed: Home, demo_only: bool, prices: bool, tmp_path: Path
+) -> None:
+    """With ``prices`` DNSE gives the price of a fill, as its document says, and vth keeps the fill. As the
+    sandbox answers it gives none: vth shows the fill without a price and keeps nothing."""
     home = str(tmp_path / "home")
-    said = installed.run("trade", demo_only=demo_only, home=home, live=not demo_only)
+    said = installed.run("trade", demo_only=demo_only, home=home, live=not demo_only, prices=prices)
     assert said["before the code"] == ["CONNECTOR_AUTH_REQUIRED"] * 2
     assert said["steps"] == ["otp", None] and said["orders before the code"] == 0
     assert said["first"] == ["PENDING", False]
@@ -171,11 +179,14 @@ def test_order_on_the_sandbox(installed: Home, demo_only: bool, tmp_path: Path) 
         [["one", "PENDING", "0"]], [["one", "NEW", "0"]], [["one", "PARTIALLY_FILLED", "100"]], [],
     ]  # fmt: skip
     one, three = ["one", "300", "25000"], ["three", "300", "25000"]
-    assert said["fills"] == [[one], [one]] and said["again"] == [True, True]
+    assert said["fills"] == ([[one], [one]] if prices else [[], []])
+    assert said["again"] == [True, True]
+    if not prices:
+        assert said["shown"] == [["one", "300", None, None], ["three", "300", None, None]]
     assert said["cancel an open one"] == "no error" and said["open after it"] == []
     code, text = said["cancel a filled one"]
     assert code == "ORDER_UNKNOWN" and "is FILLED at DNSE, not cancelable" in text
-    assert said["all fills"] == [one, three]
+    assert said["all fills"] == ([one, three] if prices else [])
     assert (said["halted"], said["requests of the halted one"]) == ("CONNECTOR_HALTED", 0)
     if not demo_only:
         assert said["live"] == ["CONNECTOR_HALTED"] * 2

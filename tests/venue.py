@@ -46,12 +46,17 @@ def error(name: str) -> httpx.Response:
 
 
 class Venue:
-    """One side of DNSE. The sandbox answers as DNSE's sandbox did: no market data, no executions."""
+    """One side of DNSE. The sandbox answers as DNSE's sandbox did: no market data, no executions, and an
+    order without the price and the fee of its fill.
 
-    def __init__(self, side: Side) -> None:
+    A test that needs that price or that fee says so with ``prices=True``: the orders, the holdings and the
+    cash then have the form of DNSE's document. The live side always has it.
+    """
+
+    def __init__(self, side: Side, *, prices: bool = False) -> None:
         self.side, self.cls = side, CLASSES[side]
         self.environment = Environment.LIVE if side is Side.LIVE else Environment.SANDBOX
-        self.mock = testing.DnseMock(as_seen=side is Side.SANDBOX)
+        self.mock = testing.DnseMock(as_seen=side is Side.SANDBOX and not prices)
         self.requests: list[httpx.Request] = []
         #: Answers instead of the stand-in when it returns a response.
         self.answer: Answer = lambda _request: None
@@ -59,7 +64,10 @@ class Venue:
 
     def _handle(self, request: httpx.Request) -> httpx.Response:
         self.requests.append(request)
-        return self.answer(request) or self.mock.handler(request)
+        said = self.answer(request)
+        if said is None and self.side is Side.SANDBOX and _is_not_there(request.url.path):
+            said = self.mock._error("not_found")
+        return said or self.mock.handler(request)
 
     def order(self, *, filled: bool = True, quantity: int = 100) -> str:
         """An order that is in DNSE's book already; its id."""
@@ -103,6 +111,11 @@ class Venue:
         return found
 
 
+def _is_not_there(path: str) -> bool:
+    """What DNSE's sandbox answers with 404, in either form of the stand-in."""
+    return path.startswith(("/market/", "/price/")) or "/executions/" in path
+
+
 async def sign_in(connector: Any) -> None:
     """The key, and on the sandbox the one-time code."""
     if await connector.auth(dict(FIELDS)) is not None:
@@ -114,16 +127,17 @@ class Accounts:
     """vth's connector service on a scratch home: one account of each connector and DNSE's stand-ins.
 
     ``process()`` gives the service of a new process: the files and the stored accounts stay. The live
-    account is one that every other check accepts: signed in, enabled, with a cap.
+    account is one that every other check accepts: signed in, enabled, with a cap. ``prices`` is that of
+    ``Venue``, for the sandbox account.
     """
 
     sandbox = f"{SANDBOX.id}:main"
     live = f"{LIVE.id}:main"
     cap = Decimal("1000000000000")
 
-    def __init__(self, home: Path) -> None:
+    def __init__(self, home: Path, *, prices: bool = False) -> None:
         self.home, self.store = home, MemoryStore()
-        self.venues = {side: Venue(side) for side in (Side.SANDBOX, Side.LIVE)}
+        self.venues = {side: Venue(side, prices=prices) for side in (Side.SANDBOX, Side.LIVE)}
         self.venue, self.live_venue = self.venues[Side.SANDBOX], self.venues[Side.LIVE]
         self.clock = self.live_venue.mock.clock = self.venue.mock.clock
         for side, session in ((Side.SANDBOX, {}), (Side.LIVE, {"expires_at": None})):

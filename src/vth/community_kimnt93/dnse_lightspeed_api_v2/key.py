@@ -70,8 +70,16 @@ class KeySignIn(DnseReads):
         """No session is one for orders."""
         self._refuse_orders()
 
+    async def check_order(self, order: OrderRequest) -> None:
+        """Refused as ``submit`` is; nothing is read and nothing is sent."""
+        self._refuse_orders()
+
     async def submit(self, order: OrderRequest) -> OrderAck:
         """Refused; nothing is sent."""
+        self._refuse_orders()
+
+    async def check_cancel(self, client_order_id: str) -> None:
+        """Refused as ``cancel`` is; nothing is read and nothing is sent."""
         self._refuse_orders()
 
     async def cancel(self, client_order_id: str) -> None:

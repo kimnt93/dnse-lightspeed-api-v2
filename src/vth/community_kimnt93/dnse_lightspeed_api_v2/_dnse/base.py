@@ -29,7 +29,9 @@ import hashlib
 import hmac
 import logging
 import re
+import time
 import uuid
+from contextlib import contextmanager
 from dataclasses import replace
 from datetime import datetime, timedelta, timezone
 from decimal import Decimal
@@ -78,7 +80,7 @@ from vector_trading.connectors.models import (
 from vector_trading.connectors.reconcile_text import RECONCILE_WITH
 from vector_trading.connectors.venues import VenueBase
 
-from . import wire
+from . import settled, wire
 from .wire import (
     ALGORITHM,
     DATE_HEADER,
@@ -91,13 +93,14 @@ from .wire import (
     is_otp_not_registered,
     is_rate_limited,
     map_error,
+    no_answer,
     parse_cursor,
     retry_after,
     sign,
 )
 
 if TYPE_CHECKING:
-    from collections.abc import Callable, Mapping
+    from collections.abc import Callable, Iterator, Mapping
 
 __all__ = [
     "API_VERSION",
@@ -182,12 +185,26 @@ CHALLENGE_TTL = timedelta(minutes=2)
 FILLS_PAGE_SIZE = 50
 _ORDERS_PAGE_SIZE = 100
 _INSTRUMENTS_PAGE_SIZE = 100
-#: More orders of one day than this are not read: the answer is taken for a damaged one.
+#: An order list of more pages than this is not read: the answer is taken for a damaged one.
 _MAX_BOOK_PAGES = 100
-#: DNSE's day, whose orders its order book lists.
+#: DNSE's day. Its order book lists the orders of today, and on the sandbox those of earlier days too.
 _VENUE_ZONE = timezone(timedelta(hours=7))
 #: DNSE refuses a signature whose date is further off, so a larger difference is no measurement.
 _MAX_SKEW = timedelta(minutes=5)
+#: The two reads of one order give the same creation time when they are at most this far apart.
+_SAME_TIME = timedelta(seconds=1)
+#: The environments in which a creation time decides, because it was checked there: one that differs
+#: between the two reads of an order ends the read (DNO-R2), and one that is not near the send is another
+#: order's (DNO-R4, DNO-R5). Elsewhere both are logged. LIVE is never one of them: nobody can check it.
+_TIME_DECIDES: frozenset[Environment] = frozenset({Environment.SANDBOX})
+#: An order without a known answer is looked for from its send to this long after it (DNO-R3).
+_FIND_WITHIN = timedelta(minutes=5)
+#: The order that was sent was created at most this long before or after its send time (DNO-R4).
+_SENT_WITHIN = timedelta(minutes=5)
+#: An order or a cancel uses its check for this long after the check passed (DNO-R8, DNO-R9).
+_CHECK_HOLDS = timedelta(seconds=60)
+#: In place of a time that is not looked at.
+_NO_TIME = "1970-01-01T00:00:00Z"
 _ORDER_ID = re.compile(r"[0-9A-Za-z_-]{1,64}")
 _SYMBOL = re.compile(r"[A-Z0-9]{1,32}")
 
@@ -206,6 +223,16 @@ class MarketGap(NamedTuple):
 
     reason: str
     band_known: bool
+
+
+class _Passed(NamedTuple):
+    """A check that passed: what it was asked, the one request it allows, and when it passed."""
+
+    asked: tuple[Any, ...]
+    path: str
+    body: dict[str, Any] | None
+    at: datetime
+    ticks: float
 
 
 class _NotOnSandbox(ConnectorConfigError):
@@ -262,6 +289,11 @@ class DnseBase(VenueBase):
         self._venue_ids: dict[str, str] = {}
         self._client_ids: dict[str, str] = {}
         self._remembered: dict[str, OrderRequest] = {}
+        #: When DNSE acknowledged an order, as vth stored it (``remember_send_times``), by client id.
+        self._send_times: dict[str, datetime] = {}
+        #: The checks that passed and that no order and no cancel has used, by client id.
+        self._checked_orders: dict[str, _Passed] = {}
+        self._checked_cancels: dict[str, _Passed] = {}
         #: Symbols whose last ``/market/instruments`` read said that the sandbox lists none.
         self._unlisted: set[str] = set()
 
@@ -355,17 +387,11 @@ class DnseBase(VenueBase):
             )
             self.require_sandbox_host(request)
             response = await client.send(request, follow_redirects=False)
-        except httpx.TimeoutException:
-            raise VenueUnavailable(
-                f"DNSE timed out for account '{self._account_key}'; the outcome is unknown. "
-                f"Reconcile at DNSE {RECONCILE_WITH}",
-                retry_after=1.0,
-            ) from None
-        except httpx.TransportError:
-            raise VenueUnavailable(
-                f"DNSE could not be reached for account '{self._account_key}'; the outcome is "
-                f"unknown. Check the network, then reconcile at DNSE {RECONCILE_WITH}",
-                retry_after=1.0,
+        except httpx.TransportError as failure:
+            raise no_answer(
+                context=context,
+                account=self._account_key,
+                timed_out=isinstance(failure, httpx.TimeoutException),
             ) from None
         self._note_clock(response, now)
         payload: Any = None
@@ -507,7 +533,7 @@ class DnseBase(VenueBase):
         """Take the orders other processes sent: client id -> (DNSE's order id, the order).
 
         DNSE's order body has no client id, so its order id is the only link. A name is used only
-        while DNSE's order under that id is still the one that was sent (``_is_remembered``).
+        while DNSE's order under that id is still the one that was sent (``_is_the_one_sent``).
         """
         for client_order_id, (venue_order_id, request) in orders.items():
             if client_order_id in self._content:
@@ -516,13 +542,82 @@ class DnseBase(VenueBase):
             self._venue_ids[client_order_id] = venue_order_id
             self._client_ids[venue_order_id] = client_order_id
 
-    def _is_remembered(self, client_order_id: str, state: OrderState) -> bool:
-        """Whether ``state`` is the order that was sent under ``client_order_id``."""
-        sent = self._remembered.get(client_order_id)
-        return sent is None or (
-            (state.symbol, state.side, state.qty, state.limit_price)
-            == (sent.symbol, sent.side, sent.qty, sent.limit_price)
-        )
+    def remember_send_times(self, times: Mapping[str, datetime]) -> None:
+        """Take the time at which DNSE acknowledged each order of this home: client id -> the time.
+
+        A vth without send times never calls this; number and content then name an order (DNO-R6).
+        """
+        self._send_times.update(times)
+
+    def _send_time(self, client_order_id: str) -> datetime | None:
+        """When DNSE acknowledged the order; ``None`` when nobody knows. For an order of this process it
+        is its own acknowledgement, in the whole seconds in which vth stores it, so that the next
+        process gives the same name."""
+        ack = self._acks.get(client_order_id)
+        if ack is not None:
+            return ack.submitted_at.replace(microsecond=0)
+        return self._send_times.get(client_order_id)
+
+    def _is_the_one_sent(
+        self,
+        client_order_id: str,
+        state: OrderState,
+        row: dict[str, Any],
+        differing: list[tuple[timedelta, str]],
+    ) -> bool:
+        """Whether ``state``, read from DNSE's ``row``, is the order that was sent as
+        ``client_order_id``: its content (REMB-R1) and, where the time decides, its creation time
+        (DNO-R4). ``differing`` takes a time that does not fit, for the log.
+
+        Without a send time, and for an answer without ``createdDate``, the content decides (DNO-R6). A
+        ``createdDate`` that cannot be read is in doubt, so where the time decides it does not fit.
+        """
+        order = self._remembered.get(client_order_id)
+        if order is None:
+            return True
+        if (state.symbol, state.side, state.qty, state.limit_price) != (
+            order.symbol, order.side, order.qty, order.limit_price,
+        ):  # fmt: skip
+            return False
+        sent, raw = self._send_time(client_order_id), row.get("createdDate")
+        if sent is None or raw is None or raw == "":
+            return True
+        created = settled.moment(raw)
+        if created is not None:
+            if self._is_near(sent, created):
+                return True
+            differing.append((abs(created - sent), _apart(created, sent)))
+        return self.config.environment not in _TIME_DECIDES
+
+    def _is_near(self, sent: datetime, created: datetime) -> bool:
+        """Whether an order created at ``created``, on DNSE's clock, may be the one sent at ``sent``, on
+        this one: at most 5 minutes before or after it. The measured difference of the clocks widens
+        these limits and never narrows them; one that is too large is no measurement (DNO-R4)."""
+        skew = self._last_skew
+        if skew is None or abs(skew) > _MAX_SKEW:
+            skew = timedelta(0)
+        behind, ahead = min(timedelta(0), skew), max(timedelta(0), skew)
+        return behind - _SENT_WITHIN <= created - sent <= _SENT_WITHIN + ahead
+
+    @contextmanager
+    def _send_times_logged(self, call: str) -> Iterator[list[tuple[timedelta, str]]]:
+        """The list that takes what ``_is_the_one_sent`` finds in one ``call``. At its end, also after an
+        error, one line about the largest difference: these six fields and nothing else."""
+        differing: list[tuple[timedelta, str]] = []
+        try:
+            yield differing
+        finally:
+            if differing:
+                _, apart = max(differing)
+                logger.warning(
+                    "event=dnse_send_time_differs connector=%s environment=%s call=%s apart=%s "
+                    "orders=%d",
+                    self.id,
+                    self.config.environment.value.lower(),
+                    call,
+                    apart,
+                    len(differing),
+                )
 
     async def _account_no_or_fetch(self) -> str:
         if self._account_no is None:
@@ -859,9 +954,15 @@ class DnseBase(VenueBase):
             ) from None
         positions = tuple(item for item in read if item is not None)
         buying_power = await self._buying_power(account_no)
-        cash = wire.dec(stock.get("availableCash", 0), "availableCash")
-        total_cash = wire.dec(stock.get("totalCash", 0), "totalCash")
-        debt = wire.dec(stock.get("totalDebt", 0), "totalDebt")
+        try:
+            cash = wire.amount(stock, "availableCash")
+            total_cash = wire.amount(stock, "totalCash")
+            debt = wire.amount(stock, "totalDebt")
+        except ValueError as problem:
+            raise VenueUnavailable(
+                f"DNSE's cash and debt of account '{self._account_key}' cannot be read: {problem} "
+                "Nothing is shown rather than a wrong amount. Retry later."
+            ) from None
         holdings = sum(
             (item.market_value for item in positions if item.market_value is not None),
             Decimal("0"),
@@ -920,28 +1021,73 @@ class DnseBase(VenueBase):
     def _client_id(self, venue_order_id: str) -> str:
         return self._client_ids.get(venue_order_id, f"dnse-{venue_order_id}")
 
-    def _row_client_id(self, row: dict[str, Any]) -> str:
-        """The client id of one order of the book, or ``dnse-<id>`` when it is not the one sent."""
+    def _row_client_id(self, row: dict[str, Any], differing: list[tuple[timedelta, str]]) -> str:
+        """The client id of one order of the book, or ``dnse-<id>`` when it is not the one sent
+        (DNO-R4); ``differing`` is that of ``_send_times_logged``."""
         venue_order_id = str(row.get("id"))
         name = self._client_id(venue_order_id)
-        if name in self._remembered and not self._is_remembered(
-            name, wire.order_state(row, name, self._clean)
+        # Its last change says nothing about which order it is: one that cannot be read is no error here.
+        content = {**row, "modifiedDate": _NO_TIME}
+        if name in self._remembered and not self._is_the_one_sent(
+            name, wire.order_state(content, name, self._clean), row, differing
         ):
             return f"dnse-{venue_order_id}"
         return name
 
-    async def submit(self, order: OrderRequest) -> OrderAck:
-        """Translate and send one LIMIT day order; repeats of an id never reach DNSE twice."""
-        self._require_session()
+    def _passed(
+        self, asked: tuple[Any, ...], path: str, body: dict[str, Any] | None = None
+    ) -> _Passed:
+        """A check of ``asked`` that passes now."""
+        return _Passed(asked, path, body, self.now(), time.monotonic())
+
+    def _holds(self, passed: _Passed) -> bool:
+        """Whether a check passed at most 60 seconds ago.
+
+        ``now()`` is the clock of every time in this module, and ``time.monotonic()`` never goes
+        back. The older age counts, and a check with a time in the future does not hold.
+        """
+        age = self.now() - passed.at
+        ticked = time.monotonic() - passed.ticks
+        return timedelta(0) <= age <= _CHECK_HOLDS and ticked <= _CHECK_HOLDS.total_seconds()
+
+    def _keep(self, kept: dict[str, _Passed], client_order_id: str, passed: _Passed) -> None:
+        """Keep a check for the one call that may use it; the ones that are too old go."""
+        for name in [name for name, old in kept.items() if not self._holds(old)]:
+            del kept[name]
+        kept[client_order_id] = passed
+
+    def _take(
+        self, kept: dict[str, _Passed], client_order_id: str, asked: tuple[Any, ...]
+    ) -> _Passed | None:
+        """The check of this id, once: ``None`` when it was asked something else or is too old."""
+        passed = kept.pop(client_order_id, None)
+        if passed is None or passed.asked != asked or not self._holds(passed):
+            return None
+        return passed
+
+    def _order_asked(self, order: OrderRequest) -> tuple[Any, ...]:
+        """What an order's check is about: its content, and the key whose account it is for."""
+        return (self._key_mark(), *order.content_key())
+
+    def _is_repeat(self, order: OrderRequest) -> bool:
+        """Whether this order was sent already; its id with other content is refused."""
         existing = self._content.get(order.client_order_id)
-        if existing is not None:
-            if existing == order.content_key():
-                return replace(self._acks[order.client_order_id], duplicate=True)
-            raise DuplicateOrder(
-                f"client_order_id '{order.client_order_id}' was already used with different "
-                "content. Use a new id for each intent.",
-                client_order_id=order.client_order_id,
-            )
+        if existing is None:
+            return False
+        if existing == order.content_key():
+            return True
+        raise DuplicateOrder(
+            f"client_order_id '{order.client_order_id}' was already used with different "
+            "content. Use a new id for each intent.",
+            client_order_id=order.client_order_id,
+        )
+
+    async def _check_order(self, order: OrderRequest) -> _Passed:
+        """Every refusal of an order with a new id, and every read it needs: ``GET`` only.
+
+        ``check_order`` and ``submit`` both use it, so they refuse the same orders (DNO-R7).
+        """
+        asked = self._order_asked(order)
         if order.reduce_only:
             raise ConstraintViolation(
                 "reduce_only is not available on DNSE.",
@@ -989,12 +1135,38 @@ class DnseBase(VenueBase):
             "quantity": int(order.qty),
             "loanPackageId": int(await self._loan_package(account_no, order.symbol)),
         }
+        return self._passed(asked, f"/accounts/{account_no}/orders", _jsonable(body))
+
+    async def check_order(self, order: OrderRequest) -> None:
+        """The refusal of ``submit(order)``, before anything is sent; it reads with ``GET`` only.
+
+        It returns when ``submit`` would send the order, and for a repeat that ``submit`` answers with
+        the first acknowledgement. The next ``submit`` of the same order uses what was found (DNO-R8).
+        """
+        self._checked_orders.pop(order.client_order_id, None)  # the latest answer counts
+        self._require_session()
+        if not self._is_repeat(order):
+            passed = await self._check_order(order)
+            self._keep(self._checked_orders, order.client_order_id, passed)
+
+    async def submit(self, order: OrderRequest) -> OrderAck:
+        """Translate and send one LIMIT day order; repeats of an id never reach DNSE twice.
+
+        After a ``check_order`` of the same order at most 60 seconds before it sends the one order
+        request; without one it checks the order itself first (DNO-R8).
+        """
+        self._require_session()
+        if self._is_repeat(order):
+            return replace(self._acks[order.client_order_id], duplicate=True)
+        checked = self._take(
+            self._checked_orders, order.client_order_id, self._order_asked(order)
+        ) or await self._check_order(order)
         payload = await self._call(
             "POST",
-            f"/accounts/{account_no}/orders",
+            checked.path,
             context=Context.SUBMIT,
             params={"marketType": "STOCK", "orderCategory": "NORMAL"},
-            body=_jsonable(body),
+            body=checked.body,
             trading=True,
         )
         if not isinstance(payload, dict) or payload.get("id") in (None, ""):
@@ -1034,25 +1206,33 @@ class DnseBase(VenueBase):
             raise VenueUnavailable("DNSE returned no order detail. Retry later.")
         return payload
 
-    async def cancel(self, client_order_id: str) -> None:
-        """Cancel one open order that was sent from this home; an unknown or terminal id, and an
-        order at DNSE that is not the one that was sent, are UnknownOrderState."""
-        self._require_session()
-        venue_order_id = self._venue_ids.get(client_order_id)
+    def _cancel_asked(self, client_order_id: str) -> tuple[Any, ...]:
+        """What a cancel's check is about: the key, DNSE's number of the order, the order that was sent
+        and its send time. The number is ``None`` for an id without one here."""
+        number = self._venue_ids.get(client_order_id)
         # An id that DNSE gave again to a later order names that order, not this one.
-        if venue_order_id is None or self._client_ids.get(venue_order_id) != client_order_id:
+        if number is not None and self._client_ids.get(number) != client_order_id:
+            number = None
+        order, sent = self._remembered.get(client_order_id), self._send_time(client_order_id)
+        return self._key_mark(), number, order, sent
+
+    async def _check_cancel(self, client_order_id: str) -> _Passed:
+        """Every refusal of a cancel, and the read of the order it needs: ``GET`` only. The order must be
+        the one that was sent, by the rule that names it (DNO-R5), and open."""
+        asked = self._cancel_asked(client_order_id)
+        venue_order_id = asked[1]
+        if venue_order_id is None:
             raise UnknownOrderState(
                 f"order '{client_order_id}' has no DNSE order id here. "
                 "Reconcile with open_orders and fills_since.",
                 client_order_id=client_order_id,
             )
         account_no = await self._account_no_or_fetch()
-        state = wire.order_state(
-            await self._order(account_no, venue_order_id), client_order_id, self._clean
-        )
-        if state.venue_order_id != venue_order_id or not self._is_remembered(
-            client_order_id, state
-        ):
+        row = await self._order(account_no, venue_order_id)
+        state = wire.order_state(row, client_order_id, self._clean)
+        with self._send_times_logged("cancel") as differing:
+            ours = self._is_the_one_sent(client_order_id, state, row, differing)
+        if state.venue_order_id != venue_order_id or not ours:
             raise UnknownOrderState(
                 f"DNSE's order {venue_order_id} is not the order '{client_order_id}' that was "
                 "sent. Nothing was cancelled. Reconcile with open_orders and fills_since.",
@@ -1068,9 +1248,30 @@ class DnseBase(VenueBase):
                 "Reconcile with open_orders and fills_since.",
                 client_order_id=client_order_id,
             )
+        return self._passed(asked, f"/accounts/{account_no}/orders/{venue_order_id}")
+
+    async def check_cancel(self, client_order_id: str) -> None:
+        """The refusal of ``cancel(client_order_id)``, before anything is sent; it reads the order
+        with ``GET``. The next ``cancel`` of the same order uses what was found (DNO-R9)."""
+        self._checked_cancels.pop(client_order_id, None)  # the latest answer counts
+        self._require_session()
+        passed = await self._check_cancel(client_order_id)
+        self._keep(self._checked_cancels, client_order_id, passed)
+
+    async def cancel(self, client_order_id: str) -> None:
+        """Cancel one open order that was sent from this home; an unknown or terminal id, and an
+        order at DNSE that is not the one that was sent, are UnknownOrderState.
+
+        After a ``check_cancel`` of the same order at most 60 seconds before it sends the one cancel
+        request; without one it checks the order itself first (DNO-R9).
+        """
+        self._require_session()
+        checked = self._take(
+            self._checked_cancels, client_order_id, self._cancel_asked(client_order_id)
+        ) or await self._check_cancel(client_order_id)
         await self._call(
             "DELETE",
-            f"/accounts/{account_no}/orders/{venue_order_id}",
+            checked.path,
             context=Context.CANCEL,
             params={"marketType": "STOCK", "orderCategory": "NORMAL"},
             trading=True,
@@ -1078,12 +1279,14 @@ class DnseBase(VenueBase):
         logger.info("dnse account %s: cancel sent for %s", self.config.account, client_order_id)
 
     async def _order_book(self, *, whole: bool = False) -> list[dict[str, Any]]:
-        """Today's NORMAL STOCK orders. With ``whole`` a page that cannot be read, a missing one
-        and a changing list are errors, so that an order which is not listed is not there."""
+        """The NORMAL STOCK orders that DNSE lists, to the end of the list, or an error (DNO-R13). With
+        ``whole`` a list that is not there and any other count of the orders are errors too, so that an
+        order which is not listed is not there."""
         account_no = await self._account_no_or_fetch()
         rows: list[dict[str, Any]] = []
-        page = 0
-        while True:
+        seen: set[settled.Order] = set()
+        page, more = 0, True
+        while more:
             payload = await self._call(
                 "GET",
                 f"/accounts/{account_no}/orders",
@@ -1094,22 +1297,22 @@ class DnseBase(VenueBase):
                     "pageSize": _ORDERS_PAGE_SIZE,
                 },
             )
-            if whole:
-                _require_whole(payload, page, len(rows))
-            listed = payload.get("orders") if isinstance(payload, dict) else None
-            rows.extend(row for row in listed or [] if isinstance(row, dict))
-            pages = int(payload.get("totalPages", 1)) if isinstance(payload, dict) else 1
+            listed, more = _book_page(payload, page, len(rows), whole=whole)
+            rows.extend(listed)
+            seen.update(settled.order_of(row) for row in listed)
+            if len(seen) != len(rows):
+                raise VenueUnavailable("DNSE's order book changed while it was read. Retry later.")
             page += 1
-            if not listed or page >= pages:
-                return rows
+        return rows
 
     async def find_order(self, order: OrderRequest, sent_at: datetime) -> OrderState | None:
-        """The order in today's order book, found by its content; ``None`` when it is not there.
+        """The order in the order book, found by its content; ``None`` when it is not there.
 
-        DNSE keeps no client id. An order that this home knows by DNSE's id is another one, and
-        so is one of another symbol, side, quantity or price, or one that is older than the send.
-        One that is left is the order. Two or more are ``ORDER_UNKNOWN``, reason ``ambiguous``. The
-        book lists today only: for an order of an earlier day the reason is ``day_over``.
+        DNSE keeps no client id. An order that this home knows by DNSE's id (DNO-R4) is another one,
+        and so is one of another symbol, side, quantity or price, or one that was not created between
+        the send and 5 minutes after it on DNSE's clock (DNO-R3). One that is left is the order. Two
+        or more are ``ORDER_UNKNOWN``, reason ``ambiguous``. An order is looked for on its own day
+        only: for one of an earlier day the reason is ``day_over``.
         """
         self._require_session()
         self._require_sent_today(order, sent_at)
@@ -1117,10 +1320,12 @@ class DnseBase(VenueBase):
         rows = await self._order_book(whole=True)
         self._require_sent_today(order, sent_at)  # the book may have come after midnight
         oldest = sent_at + self._behind(self.now() - asked)
+        newest = sent_at + _FIND_WITHIN + self._ahead()
         found: list[OrderState] = []
+        with self._send_times_logged("find") as differing:
+            states = [self._readable_order(row, differing) for row in rows]
         seen: set[str] = set()
-        for row in rows:
-            state = self._readable_order(row)
+        for row, state in zip(rows, states, strict=True):
             if state.venue_order_id in seen:
                 raise VenueUnavailable("DNSE's order book changed while it was read. Retry later.")
             seen.add(str(state.venue_order_id))
@@ -1134,7 +1339,7 @@ class DnseBase(VenueBase):
                 order.side,
                 order.qty,
                 order.limit_price,
-            ) and self._created(row) >= oldest:
+            ) and oldest <= self._created(row) <= newest:
                 found.append(state)
         if len(found) > 1:
             raise _unsettled(
@@ -1146,12 +1351,15 @@ class DnseBase(VenueBase):
         return replace(found[0], client_order_id=order.client_order_id) if found else None
 
     def _require_sent_today(self, order: OrderRequest, sent_at: datetime) -> None:
-        """``day_over`` for an order of an earlier day at DNSE, whose book lists today only."""
+        """``day_over`` for an order of an earlier day at DNSE: orders are day orders, and only on the
+        sandbox does the book still list them."""
         today = self.now().astimezone(_VENUE_ZONE).date()
         sent = sent_at.astimezone(_VENUE_ZONE).date()
         if sent < today:
             raise _unsettled(
-                order, "day_over", "is a day order of an earlier day, which DNSE no longer lists"
+                order,
+                "day_over",
+                "is a day order of an earlier day, and only orders of today are looked for",
             )
         if sent > today:
             raise ConnectorConfigError(
@@ -1164,15 +1372,26 @@ class DnseBase(VenueBase):
         """How far DNSE's clock is behind this one, as zero or less. It stamps the orders, so an
         order sent now looks older by that much. ``took``, the time of the read, may be in the
         measurement; it is counted as part of the difference, so that the order is never missed."""
+        return min(timedelta(0), self._skew() - max(timedelta(0), took))
+
+    def _ahead(self) -> timedelta:
+        """How far DNSE's clock is ahead of this one, as zero or more. The time of the read may be
+        in the measurement; it stays in it, so that the order is never missed."""
+        return max(timedelta(0), self._skew())
+
+    def _skew(self) -> timedelta:
+        """The measured difference of the two clocks; zero when no answer had a date."""
         skew = self._last_skew or timedelta(0)
         if abs(skew) > _MAX_SKEW:
             raise ConnectorConfigError(
                 "this machine's clock and DNSE's differ by more than 5 minutes. Sync the clock.",
                 field="clock",
             )
-        return min(timedelta(0), skew - max(timedelta(0), took))
+        return skew
 
-    def _readable_order(self, row: dict[str, Any]) -> OrderState:
+    def _readable_order(
+        self, row: dict[str, Any], differing: list[tuple[timedelta, str]]
+    ) -> OrderState:
         """One order of the book under the name this home knows it by; an error for a damaged
         one, which could be any order."""
         raw = row.get("id")
@@ -1181,7 +1400,7 @@ class DnseBase(VenueBase):
                 raise ValueError("DNSE order id is not one.")
             if _SYMBOL.fullmatch(str(row.get("symbol"))) is None:
                 raise ValueError("DNSE symbol is not one.")
-            state = wire.order_state(row, self._row_client_id(row), self._clean)
+            state = wire.order_state(row, self._row_client_id(row, differing), self._clean)
             if not 0 <= state.filled_qty <= state.qty:
                 raise ValueError("DNSE filled quantity is not part of the order's.")
         except (ArithmeticError, LookupError, TypeError, ValueError):
@@ -1196,63 +1415,181 @@ class DnseBase(VenueBase):
             raise _unreadable_book() from None
 
     async def open_orders(self) -> list[OrderState]:
-        """Today's NORMAL STOCK orders still open (UNKNOWN included), oldest first."""
+        """The NORMAL STOCK orders of the book still open (UNKNOWN included), oldest first."""
         self._require_session()
-        states = [
-            wire.order_state(row, self._row_client_id(row), self._clean)
-            for row in await self._order_book()
-        ]
+        rows = await self._order_book()
+        with self._send_times_logged("orders") as differing:
+            states = [
+                wire.order_state(row, self._row_client_id(row, differing), self._clean)
+                for row in rows
+            ]
         open_states = [state for state in states if wire.is_open(state.status)]
         return sorted(open_states, key=lambda state: (state.updated_at, state.venue_order_id or ""))
 
     async def fills_since(self, cursor: str | None) -> FillsPage:
-        """Fills of today's orders strictly after ``cursor`` (``dnse1|<at>|<fill id>``).
+        """Fills of the listed orders strictly after ``cursor`` (``dnse1|<at>|<fill id>``).
 
-        A sandbox that lists no executions of an order gives its one fill from the order detail,
-        once the order is final (``wire.order_fill``).
+        Only an order that can have a new fill is asked for (``_fills_of_the_book``). A sandbox that
+        lists no executions of an order gives its one fill from the order detail, once the order is
+        final (``wire.order_fill``). When the order book and that second answer do not describe the
+        same order there is no page, and the cursor stays (DNO-R1).
+
+        The page is complete up to its cursor: it ends before a finished order whose fills do not add
+        up yet, for less than 2 minutes, and ``incomplete`` names that order, also after them
+        (``settled.read_of``, DNO-R14 to DNO-R19).
         """
         self._require_session()
         after: tuple[str, str] | None = None
         if cursor is not None:
             after = parse_cursor(cursor)
-        account_no = await self._account_no_or_fetch()
-        fills: list[Fill] = []
-        for row in await self._order_book():
-            if wire.dec(row.get("fillQuantity", 0), "fillQuantity") <= 0:
-                continue
-            venue_order_id = str(row.get("id"))
-            client_order_id = self._row_client_id(row)
-            try:
-                payload = await self._call(
-                    "GET",
-                    f"/accounts/{account_no}/executions/{venue_order_id}",
-                    params={"marketType": "STOCK", "orderCategory": "NORMAL"},
-                    missing_on_sandbox=True,
-                )
-            except _NotOnSandbox:
-                fill = await self._order_fill(account_no, venue_order_id, client_order_id)
-                fills.extend([] if fill is None else [fill])
-                continue
-            if isinstance(payload, dict):
-                fills.extend(wire.parse_fills(payload, client_order_id))
-        ordered = sorted(fills, key=wire.fill_key)
+        differing: list[tuple[timedelta, str, str]] = []
+        try:
+            with self._send_times_logged("fills") as late:
+                reads = await self._fills_of_the_book(after, differing, late)
+        finally:
+            self._log_created_dates(differing)
+        ordered = sorted((fill for _, read in reads for fill in read.fills), key=wire.fill_key)
         if after is not None:
             ordered = [fill for fill in ordered if wire.fill_key(fill) > after]
+        ends = min((read.ends for _, read in reads if read.ends is not None), default=None)
+        if ends is not None:
+            ordered = [fill for fill in ordered if fill.at < ends]
         page = ordered[: self._fills_page_size()]
-        if not page:
-            return FillsPage((), cursor)
-        return FillsPage(tuple(page), fills_cursor(page[-1]))
+        self._log_incomplete([read for _, read in reads if read.short and read.ends is None])
+        incomplete = tuple(sorted({name for name, read in reads if read.short}))
+        return wire.DnseFillsPage(
+            tuple(page), fills_cursor(page[-1]) if page else cursor, incomplete
+        )
 
-    async def _order_fill(
-        self, account_no: str, venue_order_id: str, client_order_id: str
-    ) -> Fill | None:
-        """The fill of a finished order from its own detail; an unreadable one is an error."""
-        detail = await self._order(account_no, venue_order_id)
+    async def _fills_of_the_book(
+        self,
+        after: tuple[str, str] | None,
+        differing: list[tuple[timedelta, str, str]],
+        late: list[tuple[timedelta, str]],
+    ) -> list[tuple[str, settled.Read]]:
+        """The fills of the orders in the book, each order with the name this home knows it by;
+        ``differing`` takes what ``_same_order`` found, ``late`` what ``_row_client_id`` did.
+
+        A settled order whose line of the book did not change is answered from memory. With a cursor a
+        final order that did not change since 2 minutes before it is left out: each of its fills is
+        older than the cursor. Every other order is asked for, one whose line changed too (DNO-R10),
+        and a filled one of which the list has no quantity yet.
+        """
+        number = await self._account_no_or_fetch()
+        account = settled.Account(self.config.environment, self._key_mark(), number)
+        cursor_at = None if after is None else settled.moment(after[0])
+        rows = await self._order_book()
+        kept, dropped = settled.KEPT.compare(account, rows)
+        reads: list[tuple[str, settled.Read]] = []
+        for row in rows:
+            if not settled.can_have_fills(row):
+                continue
+            order = settled.order_of(row)
+            if order in kept:
+                read = settled.Read(kept[order])
+            elif settled.is_old(row, cursor_at) and order[0] not in dropped:
+                continue
+            else:
+                read = await self._fills_of(account, row, differing)
+            name = self._row_client_id(row, late)  # worked out at each read, never kept
+            fills = tuple(replace(fill, client_order_id=name) for fill in read.fills)
+            reads.append((name, read._replace(fills=fills)))
+        return reads
+
+    async def _fills_of(
+        self,
+        account: settled.Account,
+        row: dict[str, Any],
+        differing: list[tuple[timedelta, str, str]],
+    ) -> settled.Read:
+        """Ask DNSE for the fills of one order of the book, under DNSE's own name; keep them when the
+        order is settled (DNO-R11)."""
+        venue_order_id, asked = str(row.get("id")), self.now()
+        name = f"dnse-{venue_order_id}"
+        detail: dict[str, Any] | None = None
         try:
-            return wire.order_fill(detail, venue_order_id, client_order_id)
+            payload = await self._call(
+                "GET",
+                f"/accounts/{account.number}/executions/{venue_order_id}",
+                params={"marketType": "STOCK", "orderCategory": "NORMAL"},
+                missing_on_sandbox=True,
+            )
+        except _NotOnSandbox:
+            detail = await self._order(account.number, venue_order_id)
+            different = self._same_order(row, detail, "detail")
+            fill = self._order_fill(row, detail, name)
+            fills: tuple[Fill, ...] = () if fill is None else (fill,)
+        else:
+            different = self._same_order(row, payload, "executions")
+            fills = tuple(wire.parse_fills(payload, name))
+        differing.extend(different)
+        if not different and settled.is_settled(row, fills, self._at_dnse(asked)):
+            settled.KEPT.keep(account, row, fills)
+        # The order may have finished after it was asked for, so its age counts from the answer.
+        return settled.read_of(row, detail, fills, self._at_dnse(self.now()))
+
+    def _at_dnse(self, moment: datetime) -> datetime | None:
+        """``moment`` on DNSE's clock; ``None`` without a measured difference of the two clocks."""
+        skew = self._last_skew
+        return None if skew is None or abs(skew) > _MAX_SKEW else moment + skew
+
+    def _same_order(
+        self, row: dict[str, Any], answer: Any, read: str
+    ) -> list[tuple[timedelta, str, str]]:
+        """``answer``, the second read of the order in ``row``, describes the same order, else an
+        error (DNO-R1). Creation times more than a second apart are an error where the time decides;
+        elsewhere they are given back, for the log (DNO-R2)."""
+        try:
+            wire.require_same_order(row, answer)
+            times = wire.created_times(row, answer)
+            if times is None or abs(times[0] - times[1]) <= _SAME_TIME:
+                return []
+            if self.config.environment in _TIME_DECIDES:
+                raise ValueError("the creation time differs")
         except ValueError as problem:
             raise VenueUnavailable(
-                f"the fill of DNSE order {venue_order_id} cannot be read from its detail: "
+                f"DNSE's two answers about one order of account '{self._account_key}' do not "
+                f"describe the same order ({problem}). Nothing was stored. Read the fills again."
+            ) from None
+        return [(abs(times[0] - times[1]), read, wire.apart(*times))]
+
+    def _log_created_dates(self, differing: list[tuple[timedelta, str, str]]) -> None:
+        """One line for a read, about its largest difference: these six fields and nothing else."""
+        if not differing:
+            return
+        _, read, apart = max(differing, key=lambda found: found[0])
+        logger.warning(
+            "event=dnse_created_date_differs connector=%s environment=%s read=%s apart=%s "
+            "orders=%d",
+            self.id,
+            self.config.environment.value.lower(),
+            read,
+            apart,
+            len(differing),
+        )
+
+    def _log_incomplete(self, reads: list[settled.Read]) -> None:
+        """One line for a read that goes on past ``reads``, orders whose fills are not all there: these
+        five fields and nothing else."""
+        if not reads:
+            return
+        logger.warning(
+            "event=dnse_fills_incomplete connector=%s environment=%s clock=%s orders=%d",
+            self.id,
+            self.config.environment.value.lower(),
+            "known" if all(read.clock for read in reads) else "unknown",
+            len(reads),
+        )
+
+    def _order_fill(
+        self, row: dict[str, Any], detail: dict[str, Any], client_order_id: str
+    ) -> Fill | None:
+        """The fill of a finished order from its own detail; an unreadable one is an error."""
+        try:
+            return wire.order_fill(row, detail, client_order_id)
+        except ValueError as problem:
+            raise VenueUnavailable(
+                f"the fill of DNSE order {row.get('id')} cannot be read from its detail: "
                 f"{problem} No number is guessed. Check the order at DNSE."
             ) from None
 
@@ -1409,27 +1746,47 @@ def _unsettled(order: OrderRequest, reason: str, what: str) -> UnknownOrderState
     return error
 
 
+def _apart(created: datetime, sent: datetime) -> str:
+    """How far an order's creation is from its send, in a word that names neither time."""
+    try:
+        return wire.apart(created.astimezone(_VENUE_ZONE), sent.astimezone(_VENUE_ZONE))
+    except OverflowError:  # the first or last hours of the calendar
+        return "other_day"
+
+
 def _unreadable_book() -> VenueUnavailable:
     return VenueUnavailable("DNSE's order book cannot be read. Retry later.")
 
 
-def _require_whole(payload: Any, page: int, before: int) -> None:
-    """Refuse a page of the order book after which an order could be missing.
+def _book_page(
+    payload: Any, page: int, before: int, *, whole: bool
+) -> tuple[list[dict[str, Any]], bool]:
+    """The orders of one page of the order book, and whether another page follows.
 
-    ``before`` counts the orders of the earlier pages. DNSE says how many pages and orders there
-    are; without the number of pages a full page may have a next one.
+    ``before`` counts the orders of the earlier pages. DNSE may say how many pages there are; when it
+    does not, a full page is followed by the next one. A page after which an order could be missing is
+    an error. ``null`` is a list without orders, but not with ``whole``.
     """
-    listed = payload.get("orders") if isinstance(payload, dict) else None
+    if not isinstance(payload, dict) or "orders" not in payload:
+        raise _unreadable_book()
+    listed = payload["orders"]
+    if listed is None and not whole:
+        listed = []
     if not isinstance(listed, list) or not all(isinstance(row, dict) for row in listed):
         raise _unreadable_book()
-    pages = payload.get("totalPages", 1 if len(listed) < _ORDERS_PAGE_SIZE else None)
-    if type(pages) is not int or not 0 <= pages <= _MAX_BOOK_PAGES:
+    count, pages = before + len(listed), payload.get("totalPages")
+    if pages is not None and (type(pages) is not int or not 0 <= pages <= _MAX_BOOK_PAGES):
         raise _unreadable_book()
-    if page + 1 < pages:
+    if listed and page >= (pages or _MAX_BOOK_PAGES):
+        raise _unreadable_book()
+    more = page + 1 < pages if pages else len(listed) >= _ORDERS_PAGE_SIZE
+    total = payload.get("totalRecords", count)
+    if more:
         if not listed:
             raise _unreadable_book()
-    elif payload.get("totalRecords", before + len(listed)) != before + len(listed):
+    elif total != count if whole else type(total) is int and total > count:
         raise _unreadable_book()
+    return listed, more
 
 
 def _is_stock(symbol: str) -> bool:

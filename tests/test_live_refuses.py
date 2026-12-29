@@ -179,6 +179,41 @@ def _connector(tape: Tape) -> Any:
     return DnseLightspeedApiV2(config, http=http, clock=tape.mock.clock)
 
 
+@pytest.mark.parametrize("signed_in", [False, True], ids=["not-signed-in", "signed-in"])
+def test_both_checks_refuse_as_submit_and_cancel_do_with_zero_requests(signed_in: bool) -> None:
+    """vth asks a connector that has both methods, so the live one has them, and neither allows
+    anything: the code, the words and the details are those of ``submit`` and ``cancel``."""
+    tape = Tape()
+
+    async def refusal(call: Any) -> tuple[str, str, Any]:
+        with pytest.raises(ConnectorError) as refused:
+            await call
+        return refused.value.code, str(refused.value), refused.value.details
+
+    async def work() -> None:
+        connector = _connector(tape)
+        await connector.connect()
+        if signed_in:
+            await connector.auth({"api_key": testing.API_KEY, "api_secret": testing.API_SECRET})
+            assert connector.authenticated
+        tape.requests.clear()
+        said = [
+            await refusal(call)
+            for call in (
+                connector.check_order(ORDER),
+                connector.submit(ORDER),
+                connector.check_cancel(ORDER.client_order_id),
+                connector.cancel(ORDER.client_order_id),
+            )
+        ]
+        assert said == [said[0]] * 4
+        code, _, details = said[0]
+        assert (code, details["reason"]) == ("CONNECTOR_HALTED", ORDERS_REFUSED)
+
+    asyncio.run(work())
+    assert tape.requests == []
+
+
 def test_the_refusal_is_really_out(without_its_own_refusal: None) -> None:
     """The control of the test above: outside the service, the same class sends the order."""
     tape = Tape()
