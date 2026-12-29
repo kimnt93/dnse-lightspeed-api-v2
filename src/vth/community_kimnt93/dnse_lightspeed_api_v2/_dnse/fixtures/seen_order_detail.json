@@ -1,0 +1,28 @@
+{
+  "request": {
+    "method": "GET",
+    "path": "/accounts/0000000001/orders/1001",
+    "query": "marketType=STOCK&orderCategory=NORMAL"
+  },
+  "response": {
+    "status": 200,
+    "body": {
+      "id": 1001,
+      "accountNo": "0000000001",
+      "symbol": "ACB",
+      "side": "NB",
+      "orderType": "LO",
+      "orderStatus": "Filled",
+      "price": 25000,
+      "quantity": 100,
+      "fillQuantity": 100,
+      "leaveQuantity": 0,
+      "canceledQuantity": 0,
+      "loanPackageId": 2001,
+      "marketType": "STOCK",
+      "transDate": "2026-03-23T00:00:00.000Z",
+      "createdDate": "2026-03-23T03:00:00.000Z",
+      "modifiedDate": "2026-03-23T03:00:10.000Z"
+    }
+  }
+}

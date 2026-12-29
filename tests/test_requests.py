@@ -3,8 +3,10 @@
 from __future__ import annotations
 
 import asyncio
+import itertools
 import re
 import tomllib
+import uuid
 from collections.abc import Awaitable, Callable
 from datetime import timedelta
 from decimal import Decimal
@@ -27,7 +29,7 @@ from vector_trading.connectors.errors import (
 from vector_trading.connectors.models import Environment
 from venue import CLASSES, CODE, FIELDS, LIVE, ORDER, SANDBOX, Venue, error, order, sign_in
 
-from vth.community_kimnt93.dnse_lightspeed_api_v2._dnse import testing
+from vth.community_kimnt93.dnse_lightspeed_api_v2._dnse import base, testing
 from vth.community_kimnt93.dnse_lightspeed_api_v2.reads import ENDPOINTS, Endpoint, Side
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -141,6 +143,91 @@ def test_the_sandbox_sends_the_trading_token_with_the_order_and_the_cancel_only(
     rows = [row for row in ENDPOINTS if row.method != "GET"]
     assert len(rows) == 4 and len(ENDPOINTS) == 15
     assert all(row.side is Side.SANDBOX for row in rows)
+
+
+def test_a_check_sends_get_only_and_changes_no_request(monkeypatch: pytest.MonkeyPatch) -> None:
+    """An order and a cancel with a check before each, and without one: the same requests in the same
+    order, byte by byte. The checks send the reads, and ``submit`` and ``cancel`` the one write each."""
+
+    async def work(checks: bool) -> list[tuple[Any, ...]]:
+        venue, numbers = Venue(Side.SANDBOX), itertools.count(1)
+        monkeypatch.setattr(uuid, "uuid4", lambda: uuid.UUID(int=next(numbers), version=4))
+        connector = await venue.signed_in()
+        for name in ("c-1", "c-2"):
+            if checks:
+                before = len(venue.requests)
+                assert await connector.check_order(order(name)) is None
+                assert {r.method for r in venue.requests[before:]} == {"GET"}
+            await connector.submit(order(name))
+        if checks:
+            await connector.check_cancel("c-1")
+            assert venue.requests[-1].method == "GET"
+        await connector.cancel("c-1")
+        assert [(r.method, r.url.path) for r in venue.requests if r.method != "GET"][-3:] == [
+            ("POST", "/accounts/0000000001/orders"),
+            ("POST", "/accounts/0000000001/orders"),
+            ("DELETE", "/accounts/0000000001/orders/1001"),
+        ]
+        assert venue.rows() <= set(ENDPOINTS)
+        return [(r.method, str(r.url), r.headers.raw, r.content) for r in venue.requests]
+
+    assert asyncio.run(work(True)) == asyncio.run(work(False))
+
+
+@BOTH
+def test_a_read_that_leaves_orders_out_sends_only_requests_of_a_full_read(
+    side: Side, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The second read of the fills sends the first request of the first one, the order list, byte by
+    byte, and nothing else. No request is new."""
+    monkeypatch.setattr(base.settled, "KEPT", base.settled.Kept())
+    monkeypatch.setattr(uuid, "uuid4", lambda: uuid.UUID(int=1, version=4))
+
+    async def work() -> list[list[tuple[Any, ...]]]:
+        connector = await venue.signed_in()
+        for hours in (3, 2, 1):
+            venue.mock.past_order(venue.mock.clock() - timedelta(hours=hours), 100)
+        reads = []
+        for _ in range(2):
+            venue.requests.clear()
+            assert len((await connector.fills_since(None)).fills) == 3
+            assert venue.rows() <= {row for row in ENDPOINTS if side in row.side}
+            reads.append([(r.method, str(r.url), r.headers.raw, r.content) for r in venue.requests])
+        return reads
+
+    venue = Venue(side, prices=True)  # vth keeps only what has a price
+    first, second = asyncio.run(work())
+    assert len(first) == (4 if side is Side.LIVE else 7)
+    assert second == first[:1]
+    assert "/orders?" in second[0][1]
+
+
+@BOTH
+def test_a_page_that_ends_early_sends_the_requests_of_a_whole_one(
+    side: Side, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The three orders of the examples at 10:02:00, 10:03:10 and 10:05:00, with 1002 without its fills
+    and with them: the same requests in the same order, byte by byte. No request is new."""
+
+    async def work(late: bool) -> tuple[list[tuple[Any, ...]], list[int]]:
+        venue, numbers = Venue(side), itertools.count(1)
+        monkeypatch.setattr(uuid, "uuid4", lambda: uuid.UUID(int=next(numbers), version=4))
+        connector = await venue.signed_in()
+        _, two, _ = testing.the_three_orders(venue.mock)
+        venue.mock.late = {two: 200} if late else {}
+        venue.requests.clear()
+        counts = []
+        for seconds in (120, 70, 110):
+            monkeypatch.setattr(base.settled, "KEPT", base.settled.Kept())
+            venue.mock.clock.advance(timedelta(seconds=seconds))
+            counts.append(len((await connector.fills_since(None)).fills))
+        assert venue.rows() <= {row for row in ENDPOINTS if side in row.side}
+        return [(r.method, str(r.url), r.headers.raw, r.content) for r in venue.requests], counts
+
+    (early, some), (whole, every) = asyncio.run(work(True)), asyncio.run(work(False))
+    assert (some, every) == ([1, 2, 2], [3, 3, 3])
+    assert early == whole
+    assert len(early) == 3 * (4 if side is Side.LIVE else 7)
 
 
 def _refuses(side: Side, method: str, path: str, *, trading: bool) -> None:

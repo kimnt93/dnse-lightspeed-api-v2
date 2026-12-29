@@ -41,6 +41,7 @@ from vector_trading.connectors.errors import (
 from vector_trading.connectors.models import (
     Environment,
     Fill,
+    FillsPage,
     Instrument,
     OrderState,
     OrderStatus,
@@ -64,13 +65,18 @@ __all__ = [
     "SANDBOX_HOST",
     "TICK_SIZE",
     "Band",
+    "DnseFillsPage",
     "OrderFill",
     "TradingSession",
+    "amount",
+    "apart",
+    "created_times",
     "dec",
     "fill_id",
     "fills_cursor",
     "instrument",
     "is_open",
+    "listed_quantity",
     "loads",
     "map_status",
     "order_fill",
@@ -82,6 +88,8 @@ __all__ = [
     "parse_time",
     "position",
     "position_rows",
+    "require_same_order",
+    "running_total",
     "sign",
     "unlisted",
 ]
@@ -165,6 +173,17 @@ def dec(value: Any, name: str) -> Decimal:
     if number is None or not number.is_finite():
         raise ValueError(f"DNSE field '{name}' is not a number.")
     return number
+
+
+def amount(row: dict[str, Any], name: str) -> Decimal:
+    """The amount ``name`` of ``row`` as DNSE sent it: below zero stays so, zero is a sent zero.
+
+    A field that is missing or not a number is a ``ValueError`` that names it.
+    """
+    value = row.get(name)
+    if value is None:
+        raise ValueError(f"DNSE field '{name}' is missing.")
+    return dec(value, name)
 
 
 def parse_time(value: Any) -> datetime:
@@ -520,9 +539,85 @@ def order_state(
     )
 
 
+def _text(row: dict[str, Any], name: str) -> str:
+    value = row.get(name)
+    if not isinstance(value, str) or not value:
+        raise ValueError(f"DNSE field '{name}' is not a text.")
+    return value
+
+
+def _number(row: dict[str, Any]) -> str:
+    """The order's number: the order book writes it as a number, another answer may as a text."""
+    value = row.get("id")
+    return str(value) if type(value) is int else _text(row, "id")
+
+
+#: What makes two answers describe one order, and how each of them is read (DNO-R1).
+_SAME_ORDER: tuple[tuple[str, Callable[[dict[str, Any]], Any]], ...] = (
+    ("number", _number),
+    ("symbol", lambda row: _text(row, "symbol")),
+    ("side", lambda row: order_side(row.get("side"))),
+    ("quantity", lambda row: amount(row, "quantity")),
+    ("price", lambda row: None if row.get("price") is None else amount(row, "price")),
+)
+
+
+def require_same_order(row: dict[str, Any], answer: Any) -> None:
+    """A ``ValueError`` unless ``answer`` describes the order of ``row``, a row of the order book.
+
+    Number, symbol, side, quantity and price are equal; amounts are compared as numbers. A price
+    that neither has is equal, one that only one of them has is not. A value that cannot be read
+    equals nothing. The message names what differs and never its value.
+    """
+    if not isinstance(answer, dict):
+        raise ValueError("the second one is not an order")
+    for name, read in _SAME_ORDER:
+        try:
+            same = read(row) == read(answer)
+        except ValueError:
+            same = False
+        if not same:
+            raise ValueError(f"the {name} differs")
+
+
+def created_times(row: dict[str, Any], answer: dict[str, Any]) -> tuple[datetime, datetime] | None:
+    """When the order was created by each answer, in DNSE's zone; ``None`` when one of them has no
+    ``createdDate`` that can be read."""
+    try:
+        first, second = (
+            parse_time(item.get("createdDate")).astimezone(_VENUE_ZONE) for item in (row, answer)
+        )
+    except (ValueError, OverflowError):
+        return None
+    return first, second
+
+
+def apart(first: datetime, second: datetime) -> str:
+    """How far two times of ``created_times`` are apart, in a word that names neither."""
+    difference = abs(first - second)
+    if difference < timedelta(minutes=1):
+        return "under_1m"
+    if difference < timedelta(hours=1):
+        return "under_1h"
+    return "same_day" if first.date() == second.date() else "other_day"
+
+
 def fill_id(venue_order_id: str, cumulative: Decimal) -> str:
     """A fill is identified by its order and the cumulative quantity it brought the order to."""
     return f"{venue_order_id}-{cumulative.normalize():f}"
+
+
+def running_total(fill: Fill) -> Decimal:
+    """The cumulative quantity in the id of a fill."""
+    return Decimal(fill.fill_id.rpartition("-")[2])
+
+
+def listed_quantity(row: dict[str, Any]) -> Decimal:
+    """What the fills of the finished order in ``row``, a row of the order book, must add up to:
+    ``quantity`` when it is filled, else ``fillQuantity``."""
+    whole = map_status(row.get("orderStatus")) is OrderStatus.FILLED
+    name = "quantity" if whole else "fillQuantity"
+    return dec(row.get(name), name)
 
 
 def parse_fills(payload: dict[str, Any], client_order_id: str) -> list[Fill]:
@@ -579,16 +674,34 @@ class OrderFill(Fill):
         return {**super().to_dict(), "source": "order"}
 
 
+@dataclass(frozen=True)
+class DnseFillsPage(FillsPage):
+    """A page of fills that names the orders whose fills are not all there yet.
+
+    ``incomplete`` holds their client order ids. The document has the key only when there is one;
+    otherwise it is the core's. A vth that does not know the field reads the page without it.
+    """
+
+    incomplete: tuple[str, ...] = ()
+
+    def to_dict(self) -> dict[str, Any]:
+        """The page document, with ``incomplete`` when an order is named."""
+        document: dict[str, Any] = super().to_dict()
+        return {**document, "incomplete": list(self.incomplete)} if self.incomplete else document
+
+
 def order_fill(
-    detail: dict[str, Any], venue_order_id: str, client_order_id: str
+    row: dict[str, Any], detail: dict[str, Any], client_order_id: str
 ) -> OrderFill | None:
     """The one fill of a finished order, from its detail; ``None`` while the order can still trade.
 
     The detail carries only totals, so a fill per partial step would count the same shares twice:
     the order is reported once, when it is final, with everything it filled at its average price.
-    A detail of another order, more filled than ordered, or a value that is not a number is a
-    ``ValueError``.
+    ``row``, its row of the order book, decides: ``None`` also while the order is open there, or
+    while the detail has another quantity than the one it names (DNO-R18). A detail of another
+    order, more filled than ordered, or a value that is not a number is a ``ValueError``.
     """
+    venue_order_id = str(row.get("id"))
     if str(detail.get("id")) != venue_order_id:
         raise ValueError("the order detail is of another order.")
     filled = dec(detail.get("fillQuantity"), "fillQuantity")
@@ -597,6 +710,8 @@ def order_fill(
         raise ValueError("DNSE field 'fillQuantity' is outside the order quantity.")
     status = map_status(detail.get("orderStatus"))
     if is_open(status) or filled == 0:
+        return None
+    if is_open(map_status(row.get("orderStatus"))) or filled != listed_quantity(row):
         return None
     if status is OrderStatus.FILLED and filled != ordered:
         return None  # the totals have not caught up with the status yet
@@ -626,6 +741,7 @@ __all__ += [
     "is_otp_not_registered",
     "is_rate_limited",
     "map_error",
+    "no_answer",
     "retry_after",
 ]
 
@@ -645,6 +761,12 @@ class Context(Enum):
     TRADING_TOKEN = "trading_token"  # noqa: S105 - a context name
     SUBMIT = "submit"
     CANCEL = "cancel"
+
+    @property
+    def orders(self) -> bool:
+        """Whether the request is an order or a cancel: without a clear answer its outcome is
+        unknown. Any other request orders nothing, whatever becomes of it."""
+        return self in (Context.SUBMIT, Context.CANCEL)
 
 
 def retry_after(headers: Any, now: datetime) -> float:
@@ -707,6 +829,26 @@ def _rate_limited(*, status: int, context: Context, where: str, retry: float) ->
     return RateLimited(text, retry_after=wait)
 
 
+def no_answer(*, context: Context, account: str, timed_out: bool) -> VenueUnavailable:
+    """The core error for a request that got no answer; ``account`` is ``<connector>:<name>``."""
+    if context.orders:
+        text = (
+            f"DNSE timed out for account '{account}'; the outcome is unknown. "
+            f"Reconcile at DNSE {RECONCILE_WITH}"
+            if timed_out
+            else f"DNSE could not be reached for account '{account}'; the outcome is unknown. "
+            f"Check the network, then reconcile at DNSE {RECONCILE_WITH}"
+        )
+    else:
+        text = f"DNSE could not be reached for account '{account}'" + (
+            ": no answer came in time. Nothing was ordered or cancelled by this request. Try again."
+            if timed_out
+            else ". Nothing was ordered or cancelled by this request. Check the network, then try "
+            "again."
+        )
+    return VenueUnavailable(text, retry_after=1.0)
+
+
 def map_error(
     *,
     status: int,
@@ -725,7 +867,7 @@ def map_error(
         return _rate_limited(status=status, context=context, where=where, retry=retry)
     if status >= 500 or code == _SYSTEM_ERROR:
         unavailable = f"DNSE is unavailable for {where} (HTTP {status}, {code or 'no code'})"
-        if context in (Context.SUBMIT, Context.CANCEL):
+        if context.orders:
             unavailable += f"; the outcome is unknown. Reconcile at DNSE {RECONCILE_WITH}"
         else:
             unavailable += ". Retry later."

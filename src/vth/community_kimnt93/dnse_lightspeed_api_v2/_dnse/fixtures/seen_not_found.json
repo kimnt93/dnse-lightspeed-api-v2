@@ -1,0 +1,15 @@
+{
+  "request": {
+    "method": "GET",
+    "path": "/accounts/0000000001/executions/1001",
+    "query": "marketType=STOCK&orderCategory=NORMAL"
+  },
+  "response": {
+    "status": 404,
+    "body": {
+      "status": 404,
+      "code": "OA-004",
+      "message": "Not found"
+    }
+  }
+}

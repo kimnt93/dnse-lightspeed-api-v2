@@ -6,7 +6,7 @@ build-backend = "setuptools.build_meta"
 # order names this package for its sandbox connector: `kimnt93.dnse-lightspeed-api-v2`.
 [project]
 name = "kimnt93.dnse-lightspeed-api-v2"
-version = "2.1.0"
+version = "2.1.1"
 description = "DNSE Lightspeed API v2 for vth: reads a real account of Vietnamese stocks, and orders in DNSE's sandbox."
 license = "MIT"
 license-files = ["LICENSE", "pyproject.toml"]

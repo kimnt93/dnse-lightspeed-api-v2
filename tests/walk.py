@@ -264,7 +264,8 @@ async def trade(asked: dict[str, Any]) -> dict[str, Any]:
     """Add a sandbox account with a cap, sign in and order; the core proves the install itself.
 
     A live account is beside it. ``said["requests"]`` holds every order and cancel request that left,
-    and all that went to the live host.
+    and all that went to the live host. With ``asked["prices"]`` the fills have a price, as in DNSE's
+    document; without it the sandbox answers as it was seen.
     """
     import httpx
     from vector_trading.connectors.service import ConnectorService
@@ -272,7 +273,7 @@ async def trade(asked: dict[str, Any]) -> dict[str, Any]:
 
     from vth.community_kimnt93.dnse_lightspeed_api_v2.reads import Side
 
-    venue, live_venue = Venue(Side.SANDBOX), Venue(Side.LIVE)
+    venue, live_venue = Venue(Side.SANDBOX, prices=asked["prices"]), Venue(Side.LIVE)
     target, live = f"{SANDBOX.id}:main", f"{LIVE.id}:main"
 
     def dnse(request: httpx.Request) -> httpx.Response:
@@ -291,7 +292,9 @@ async def trade(asked: dict[str, Any]) -> dict[str, Any]:
         return [[row["client_order_id"], row["status"], row["filled_qty"]] for row in rows]
 
     async def booked() -> list[Any]:
-        await service.fills(target, None)
+        page = await service.fills(target, None)
+        shown = [[f["client_order_id"], f["qty"], f["price"], f["fee"]] for f in page["fills"]]
+        said["shown"] = shown
         fills, _ = service.fill_journal(target).read()
         return [[fill["client_order_id"], fill["qty"], fill["price"]] for fill in fills]
 

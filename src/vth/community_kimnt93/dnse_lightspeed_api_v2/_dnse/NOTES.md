@@ -7,7 +7,7 @@ No secrets, no account numbers, no real email. Every placeholder here is obvious
 | Environment | Host | Source |
 |---|---|---|
 | SANDBOX | `https://sb-openapi.dnse.com.vn` | [DNSE's sandbox guide](https://developers.dnse.com.vn/docs/guide/sandbox/), read on 2026-12-23 |
-| SANDBOX WebSocket (not used yet) | `wss://ws-sb-openapi.dnse.com.vn` | the same guide |
+| SANDBOX WebSocket (`dnse-lightspeed-api-v2` only) | `wss://ws-sb-openapi.dnse.com.vn` | the same guide |
 | LIVE | `https://openapi.dnse.com.vn` | the vendor SDK's `DNSEClient` default and the examples |
 
 The pinned document names another sandbox host in `servers[0].url`, `openapi-uat.dnse.com.vn`. It
@@ -26,9 +26,10 @@ An account never stores a base URL, so an account added before the host changed 
 on its next call, with nothing to migrate. A `ConnectorConfig` built with the old host is refused
 with an error that names the new one; remove its `base_url`.
 
-This connector opens no WebSocket (`supports_stream` is `False`): order states and fills are read
-over REST. `demo_guard.DEMO_STREAM_ENDPOINTS` already fixes the one WebSocket host a later stream
-may use, checked by the same rules as REST.
+The shared code and `dnse-sandbox` open no WebSocket (`supports_stream` is `False`): order states and
+fills are read over REST. The package `dnse-lightspeed-api-v2` adds DNSE's event stream in a module of its
+own; an event only says that the account is to be read again. `demo_guard.DEMO_STREAM_ENDPOINTS` fixes the
+one WebSocket host of the sandbox, checked by the same rules as REST.
 
 ## Pinned source
 
@@ -185,22 +186,205 @@ Seen in the live test of 2026-12-23. These rules read the connector's environmen
 - **A fill from the order.** `fillQuantity` at `averagePrice`, once the order is final (`Filled`,
   canceled or expired after a partial fill). An order that is still filling shows its filled quantity
   in `open_orders` and gives no fill yet, because a fill id must not change its quantity. The fill
-  carries `source: "order"`; without a price in the answer its price is `null`, "unknown". The fee is
-  computed from `feeRate` as for an execution. A `fillQuantity` above the order's quantity, another
-  order's id or a value that is not a number is an error.
+  carries `source: "order"`; without a price in the answer its price is `null`, "unknown", and its fee is
+  too. The sandbox sends neither `averagePrice` nor `feeRate` in the list or the detail, so there the price
+  and the fee of a fill are unknown, and vth's own store keeps no such fill: it is read from DNSE each
+  time. With `averagePrice` the fee is computed from `feeRate` as for an execution. A `fillQuantity` above the order's quantity, another
+  order's id or a value that is not a number is an error. The order list decides whether the fill is
+  returned (DNO-R18, "A page is complete up to its cursor").
+
+### What the sandbox answers
+
+Seen on 28 December 2026 with version 2.1.0 of `dnse-lightspeed-api-v2`. `fixtures/seen_*.json` has one
+answer of each kind in this shape, with made-up values.
+
+| Answer | Its shape |
+|---|---|
+| The order list | one field, `orders`. No `pageIndex`, `pageSize`, `totalPages` or `totalRecords`. It also lists the orders of earlier days |
+| An order in the list and in the detail | the same 16 fields: `id` (a number), `accountNo`, `symbol`, `side`, `orderType`, `orderStatus`, `price`, `quantity`, `fillQuantity`, `leaveQuantity`, `canceledQuantity`, `loanPackageId`, `marketType`, `transDate`, `createdDate`, `modifiedDate`. No `averagePrice`, `lastPrice`, `lastQuantity`, `feeRate`, `taxRate`, `exchangeFeeRate`, `priceSecure`, `error` or `orderCategory` |
+| The answer to an order | `id` is a text, `orderCategory` is there, and `quantity` is the only quantity. The first state after an order is `Pending` |
+| `createdDate` | the UTC time at which DNSE took the order: 9 decimals in the answer to an order and in the stream, 3 in the list and the detail, which are equal |
+| `transDate` | the UTC day, not the Vietnamese one: `2026-12-28` in the answer to an order, `2026-12-28T00:00:00.000Z` in the list and the detail |
+| Holdings | rows under `deals`, with `pageIndex`, `pageNumber`, `pageSize` and `total`. A row has no `marketType` and no `overNightQuantity`, its `side` is `BUY`, and it adds `averageCostPrice`, `averageClosePrice`, `realizedProfit`, `unrealizedProfit` and `investorId` |
+| Loan packages | `loanPackages` only; no `symbol` and no `marketType` beside it |
+| Balances | a second part, `derivative`, beside `stock` |
+| A wrong one-time code | HTTP 400 with the `code` `INVALID_OTP_PASSCODE` |
+| An order event of the stream | has `averagePrice` and `feeRate` |
+| Executions, the price band, the list of shares | 404 |
+
+`transDate` is not read; the time of an order is its `createdDate`.
 
 From the sandbox guide:
 
 - The OTP is simulated: no code is sent, either `otp_type` is taken, and the guide publishes the one
   passcode that works. The person types it like any other code; no code, default or hint here fills
   it in. The trading token lives 8 hours, as in production.
-- An order goes `PendingNew`, `New`, `PartiallyFilled`, `Filled` by itself, so a cancel can come after
+- An order goes `PendingNew` (`Pending` in the answers above), `New`, `PartiallyFilled`, `Filled` by itself, so a cancel can come after
   the fill. That answer is normal and is shown as it is: `ORDER_UNKNOWN` with "is FILLED at DNSE, not
   cancelable" when the read before the cancel sees the fill, else DNSE's own refusal, with its code
   in the message and its text in `details.venue_message`.
 - The guide does not describe a cancel, the trading hours or the fill price. DNSE may reset sandbox data.
 - Sandbox accounts, balances and loan packages are not the production ones, and neither side's keys
   work on the other.
+
+## The two reads of an order
+
+`fills_since` reads an order twice: its row in the order book, then its executions by its number or, where
+a sandbox lists none, its detail.
+
+- **Both describe the same order** (DNO-R1, `wire.require_same_order`): number, symbol, side, quantity
+  and price are equal. Amounts are compared as numbers, so `25000` and `25000.0` are equal. A price that
+  neither has is equal; one that only one of them has is not. A value that cannot be read, or a second
+  answer that is not an object, does not fit. The read then ends with `VENUE_UNAVAILABLE`, which names
+  what differs and says that nothing was stored and to read again. There is no page and the cursor stays.
+- **The creation time** (DNO-R2). `createdDate` of both is the same when the two are at most 1 second
+  apart. A larger difference ends the read in the same way only in the environments of `_TIME_DECIDES`
+  (`base.py`): the sandbox alone. Elsewhere the read goes on and one line is logged. A `createdDate` that
+  one of the two does not have, or that cannot be read, is no difference.
+- **Checked on the sandbox** on 2026-12-28: the order book and the order detail gave the same `createdDate`
+  for three orders, to the millisecond
+  ([the result](https://github.com/EquitySI/vth-community/issues/82#issuecomment-8158502728)).
+- **`LIVE` is never in `_TIME_DECIDES`**: nobody can check a live answer yet.
+- **The log line**, level warning, at most one for a read, in the local log only:
+  `event=dnse_created_date_differs connector=<id> environment=<sandbox|live> read=<executions|detail>
+  apart=<under_1m|under_1h|same_day|other_day> orders=<count>`. `read` and `apart` are those of the largest
+  difference, a day is one at DNSE (UTC+7), and `orders` counts the orders that differ. It has no other
+  field.
+- The field `metadata` of an answer is never logged or stored.
+
+## The order that was sent
+
+DNSE's order body has no client id, so an order of this home is found by DNSE's number, and DNSE may give a
+number again on another day.
+
+- **The name** (DNO-R4, REMB-R1). An order of DNSE has this home's id when its number, its content (symbol, side,
+  quantity, price) and, where the time decides, its send time fit: `createdDate` is at most 5 minutes before
+  or after the send. Exactly 5 minutes fits, 1 second more does not. The day follows from the time. Any other
+  order is `dnse-<number>` in `open_orders`, `fills_since` and `find_order`, its fills are returned under that
+  name, and no read stops because of it.
+- **The send time** is the time of DNSE's acknowledgement as vth stored it, in whole seconds
+  (`remember_send_times`, which vth calls before `remember_orders`). The process that sent the order takes the
+  time of its own acknowledgement, in whole seconds too, so that the next process gives the same name.
+- **The clocks.** `createdDate` is on DNSE's clock and the send time on this one. The measured difference moves the
+  limit on its own side outward and never narrows the other. Without a `Date` in the answers, or with more
+  than 5 minutes between the clocks, nothing is widened. So the clock of this computer must be right within
+  5 minutes: if it is not, orders sent from here are `dnse-<number>` on the sandbox and vth cannot cancel them;
+  on live the time is only logged.
+- **A cancel** (DNO-R5) reads the order first and goes out only for an open order that has this home's id by the same
+  rule. Any other is `ORDER_UNKNOWN`, nothing was cancelled, and no cancel request is sent.
+- **Without a time** (DNO-R6) number and content decide: an older vth that gives no send times, an audit row
+  without one, and an answer without `createdDate`. A `createdDate` that is there and cannot be read is in doubt:
+  where the time decides, the order is not this home's.
+- **Where the time decides**: in the environments of `_TIME_DECIDES`, so on the sandbox alone. On live number and
+  content decide, and a time that does not fit is only logged.
+- **The log line**, level warning, at most one for a call, in the local log only:
+  `event=dnse_send_time_differs connector=<id> environment=<sandbox|live> call=<orders|fills|find|cancel>
+  apart=<under_1h|same_day|other_day> orders=<count>`. `apart` is that of the largest difference, a day is one
+  at DNSE (UTC+7), and `orders` counts the orders that differ. It has no other field.
+- **What it cannot tell**: an equal order under the same number and within the 5 minutes is taken for the one
+  that was sent. A number given on two days belongs to the later order of this home.
+
+## Which orders a read of the fills asks for
+
+`fills_since` reads the order list every time and asks DNSE for the fills of the orders that can have a new
+one. In doubt an order is asked again. The page is the one of a read that asks for every order (DNO-R10).
+
+- **A settled order** (DNO-R11, `settled.py`). All of this holds: its state in the list is final (filled,
+  cancelled, rejected or expired); the fills that were read add up to its `fillQuantity`, and a filled order has
+  `fillQuantity` equal to `quantity`; both reads describe the same order (DNO-R1); its `modifiedDate` is at
+  least 2 minutes old, `GRACE`, on DNSE's clock at that read. Exactly 2 minutes is old enough. DNSE's clock is
+  the `Date` header of its answers: without one, or more than 5 minutes from this machine's clock, no order is
+  settled. An order whose two creation times differ (DNO-R2), or with a fill that has no price, is not settled
+  either.
+- **What is kept**: the fills as they were read, under DNSE's name, and the line of the list: number,
+  `createdDate`, `modifiedDate`, state, side, symbol, quantity, price, `fillQuantity` and `averagePrice` when
+  there is one. No fill is made from the list alone, and the name of a fill is worked out at each read.
+- **The list decides.** A settled order whose line is the same, letter by letter, is answered from memory with
+  no request. When a kept field differs, or the order is not in the list any more, what was kept is dropped.
+- **Asked at every read**: a final order whose fills are short, one inside the 2 minutes, an open order with a
+  filled quantity, an order in an unknown state and a filled order whose `fillQuantity` in the list is still 0.
+- **With a cursor**, also in a new process, a final order whose `modifiedDate` is at least 2 minutes before the
+  time in the cursor is not asked: each of its fills is at or before that time, and the cursor leaves it out.
+  One that was kept and whose line changed is asked all the same.
+- **Assumed, not documented**: DNSE gives no execution a later time than the `modifiedDate` of its order. The
+  grace time covers 2 minutes of it. And what DNSE says about the fills of a settled order changes only
+  together with its line of the list.
+- **Where it is kept**: in memory only, one for the process, for each environment, digest of the API key and
+  account number, and shared by every connector of the package, because the web makes a new connector for each
+  command. There is no file and no log line. Reads of several tasks and threads may overlap: each
+  gets only orders whose line is the one in its own list. It
+  holds at most the orders of the lists that were read last, of at most 64 accounts; the account that was
+  read the longest ago goes first.
+- **The list is read to its end, or the read fails** (DNO-R13), for the open orders, the fills and the search of
+  an order. DNSE's sandbox names no number of pages: a full page (100 orders) is then followed by the next one,
+  until a page is not full. A page that repeats an order already read, more than 100 pages, a page that is no
+  list of orders and a `totalRecords` above the orders that were read are `VENUE_UNAVAILABLE`. An order is
+  its number with its `createdDate`, because DNSE may give a number again on another day.
+
+## A page is complete up to its cursor
+
+DNSE may show a finished order before all of its fills. The page of `fills_since` then ends before that order, for
+less than 2 minutes, and names it. The code is `settled.read_of`; `GRACE`, the sum of the fills and DNSE's clock
+are those of the section above. Nothing sleeps, and no request is new: the next read asks again.
+
+- **A waiting order** (DNO-R14). Its state in the list is final: filled, cancelled or expired, or rejected with a
+  `fillQuantity` above 0. Its fills do not add up: to `quantity` for a filled order, also while the list says
+  `fillQuantity` 0, and to `fillQuantity` for every other one. Its `modifiedDate` is less than 2 minutes old.
+- **Where the page ends**: before the `createdDate` of the waiting order, the oldest one when there are several. The
+  cursor is that of the last fill returned. Without a fill the page is empty and returns the cursor it was given.
+- **The 2 minutes** (DNO-R15) count for each order from its own `modifiedDate`, on DNSE's clock at the moment of its
+  answer. At exactly 2 minutes the read goes on. DNSE's `Date` has whole seconds, so a time up to 1 second ahead
+  counts as now; one further ahead is not waited for. Neither is an order when the clock difference is not known,
+  or when its `createdDate` or `modifiedDate` is missing or cannot be read.
+- **After them** the page has all other fills and those of this order that DNSE gave. No fill and no quantity is
+  made up. The order is asked again at later reads. Its fill comes with the next read without a cursor, and with
+  one from a cursor before the fill (DNO-R16).
+- **The mark.** `wire.DnseFillsPage` is the core's `FillsPage` with the field `incomplete`: the client order ids of
+  the orders that were asked for and that are waited for, or whose 2 minutes are over, in alphabetical order. The
+  document has the key only when an order is named. A caller that adds up fills reads it to know that more can come.
+- **From the order detail** (DNO-R18), where DNSE lists no executions. A fill comes only for an order that is
+  finished in the list, with the quantity the list names: `quantity` when filled, else `fillQuantity`. An order that
+  is open in the list and finished in the detail gives no fill in this read, also when the quantities are equal. It
+  waits, with the 2 minutes counted from the `modifiedDate` of the detail, and is named.
+- **Executions of an order that is open in the list** (DNO-R19) are in the page up to the `fillQuantity` of the list,
+  by the running total. The page ends before the first one above it. It is held back for less than 2 minutes after
+  its own time, and not when the clock difference is not known or its time is more than 1 second ahead. The order
+  is not named.
+- **The list decides** also in these cases. A detail that still calls the order open gives no fill, whatever its
+  quantity: the order does not add up. A list of several pages counts as one list. An order that is open in the
+  list and in the second answer is never waited for, also when its executions are fewer than the list names.
+- **What does not wait** (DNO-R17): the open orders, the account, the search of an order, an order and a cancel.
+- **The log line**, level warning, at most one for a read, in the local log only, and only when an order is named
+  that is not waited for: `event=dnse_fills_incomplete connector=<id> environment=<sandbox|live>
+  clock=<known|unknown> orders=<count>`. `orders` counts the named orders that are not waited for. It has no other
+  field.
+- **Assumed, not documented**: DNSE gives no fill an earlier time than the `createdDate` of its order, and the
+  `modifiedDate` of a finished order does not move.
+
+## The check before an order and a cancel
+
+`check_order(order)` and `check_cancel(client_order_id)` say whether the connector would send, before anything
+is sent. A vth that knows the two methods asks them before it writes an order or a cancel down as sent, for a
+dry run too. An older vth does not, and `submit` and `cancel` then check by themselves.
+
+- **One check for both callers** (DNO-R7). `_check_order` holds every refusal of an order and the reads it
+  needs, in this order: reduce-only, type and time in force, instrument, lot and price step, price band and
+  halt, account number, loan package. `_check_cancel` does the same for a cancel: the id, then one read of the
+  order, which must be the one that was sent (DNO-R5) and open. Both send `GET` only. An id that was used
+  with other content is refused with no request; a repeat of the same order passes with no request, because
+  `submit` answers it with the first acknowledgement.
+- **A check is used once, for 60 seconds** (DNO-R8, DNO-R9). A check that passed keeps the address and the body
+  of the one request it allows. The next `submit` or `cancel` of the same id takes it, and sends that request
+  with no other read, when the content, or the order and its number, are the same, the API key is the same and
+  the check passed at most 60 seconds before. In every other case it checks again first. A new check of an id
+  replaces the one before it, also when it refuses. Checks that are too old are dropped at the next check.
+- **The 60 seconds are counted on two clocks**: `now()`, the clock of every time here, and
+  `time.monotonic()`, which never goes back. The older age counts, and a check with a time in the future
+  is not used. Exactly 60 seconds still counts.
+- **The sign-in** is asked for at the check and again at the request. A token that ended in between is the one
+  refusal that `submit` or `cancel` makes alone.
+- **What the band or the order does in between** is DNSE's to decide; its answer is reported as it always was.
+- A check adds no request: the reads are those that `submit` and `cancel` make, to the same host.
 
 ## Touch
 
@@ -236,7 +420,7 @@ connector therefore sends `orderType: "LO"` only and refuses another type locall
 `ORDER_CONSTRAINT` before any write.
 
 `reduce_only=true` is refused locally as `ORDER_CONSTRAINT` before any request; DNSE has no
-reduce-only.
+reduce-only. Every refusal here comes at the check, before the order counts as sent.
 
 Submit body (the document's `NORMAL - STOCK` example):
 
@@ -316,6 +500,12 @@ The `/positions/{positionId}` STOCK example in the pinned document shows `costPr
 | `executions[].reports[].modifiedDate` | `Fill.at` (UTC) |
 | order detail `fillQuantity`, `averagePrice`, `feeRate`, `modifiedDate` (`SANDBOX`, no executions) | `Fill` with `source: "order"` |
 
+The three amounts of `stock` are zero only when DNSE sent zero, and an amount below zero is shown as DNSE
+sent it. One that is missing, empty or not a number (`NaN` and infinite included) is `VenueUnavailable`,
+and the message names the field: the core's account has no "unknown" cash or debt, so no part of the
+answer is shown. A number in a text (`"100"`) is read. The sandbox sends a second part, `derivative`,
+beside `stock`; it is not read, and its amounts never stand in for one that `stock` lacks.
+
 An unknown `orderType` is not silently treated as a member of the closed core vocabulary: it
 keeps `LIMIT` as the safe normalized value and the raw word is visible in `reject_reason`.
 
@@ -349,9 +539,16 @@ The error body is `{"status", "code", "message"}`. Mapping:
 | 401, 403 with another code or none, or a refused signature/key | `AuthFailed`; on an order `AuthRequired`, and the trading token is dropped |
 | `OA-003` / other 4xx on submit | `OrderRejected`, `details.venue_code` kept, `retryable: false` |
 | `OA-009` or 5xx | `VenueUnavailable` |
+| no answer: a time limit or no connection | `VenueUnavailable`; the next paragraph |
 | `OA-100` on `trading-token` | `AuthFailed`, `details.field = otp_type` |
 | 404 on a read | `ConnectorConfigError`; three reads differ on `SANDBOX` ("The sandbox's own behaviour") |
 | cancel refused or an unknown/terminal order | `UnknownOrderState` |
+
+Only an order or a cancel that was sent has an unknown outcome when no answer comes, and only its
+message says so and says to reconcile (`Context.orders`). A sign-in, a read and a plan say that DNSE
+could not be reached, that this request ordered and cancelled nothing, and to try again. That holds for
+a read of a check too. When `submit` makes the check itself, the core has reserved the order's id by then,
+so it refuses that id afterwards, as it always did.
 
 Both venue-controlled strings (`code` and `message`) are scrubbed by one `_clean` at the response
 boundary, before the log line, `map_error()` or `details` can see them. A value is copied only
@@ -389,6 +586,11 @@ numbers are the ones to count on.
   DNSE does not know. An account whose `api_version` option is wrong can therefore read as a used-up
   quota: check that option when a new key says so on its first request. A 401 with this code stays a
   refused key.
+- **A read of the fills** makes one request for each page of the order list and one or, where the sandbox lists
+  no executions, two for each order that can have a new fill (DNO-R12, "Which orders a read of the fills asks
+  for"). 24 orders that finished 10 minutes apart: at most 50 requests, then at most 2 for the next read in the
+  same process, and at most 4 in a new process that has the last cursor. A new process without a cursor asks for
+  every order once.
 - The connector does not count its requests and has no rate limiter of its own.
 
 ## Permission requirements
@@ -402,8 +604,10 @@ numbers are the ones to count on.
 
 ## Fixtures
 
-These are sanitized response shapes from the pinned document's examples, not live recordings.
-Account numbers are `0000000001`/`0000000000`, names are `PLACEHOLDER …`, the trading token is
+There are two kinds, and every value in both is made up. The files `seen_*.json` have the shapes in which
+the sandbox answered on 28 December 2026 ("What the sandbox answers"). The others are sanitized response
+shapes from the pinned document's examples, not live recordings. `DnseMock(as_seen=True)` answers in the
+first kind, and `DnseMock()` in the second one, where a fill has a price and a fee. Account numbers are `0000000001`/`0000000000`, names are `PLACEHOLDER …`, the trading token is
 `TOKEN-PLACEHOLDER-NOT-A-SECRET`, and no signature is stored. The mock in `testing.py` verifies
 the signature of every request it receives.
 
@@ -420,22 +624,37 @@ the signature of every request it receives.
 | `order.json` | `POST …/orders` 200 and the detail row |
 | `execution.json` | `GET …/executions/{orderId}` 200 with one report |
 | `errors.json` | 401/429/503/400/404 bodies, including `OA-100`; the 403 `OA-401` body of the rate-limit guide |
+| `seen_orders.json` | the sandbox's `GET …/orders` 200 with the orders of two days |
+| `seen_order_detail.json` | the sandbox's `GET …/orders/{orderId}` 200 of a filled order |
+| `seen_order_answer.json` | the sandbox's `POST …/orders` 200 |
+| `seen_order_event.json` | the sandbox's order event of the stream |
+| `seen_holdings.json` | the sandbox's `GET …/positions` 200 |
+| `seen_loan_packages.json` | the sandbox's `GET …/loan-packages` 200 |
+| `seen_balances.json` | the sandbox's `GET …/balances` 200 with `stock` and `derivative` |
+| `seen_wrong_code.json` | the sandbox's `POST /registration/trading-token` 400 for a wrong one-time code |
+| `seen_not_found.json` | the sandbox's 404 |
+
+The table of the sandbox does not say everything. These parts of `seen_*.json` are chosen, not seen: the
+number of decimals of `modifiedDate`, the other fields of the order event, the fields inside `derivative`,
+the texts of the two errors and the `code` of the 404. The answer to a cancel, the list of accounts and the
+buying power were not recorded: `DnseMock` gives the document's in both kinds.
 
 ## Known limitations
 
 - **Client ids of other processes.** DNSE's order body has no client-supplied id. The service gives
   the connector the orders this home sent, from the account's order audit (`remember_orders`), so a new
   process names and cancels them. The link is DNSE's order id; the name is used only while the order
-  under that id still has the symbol, side, quantity and price that were sent, in the process that
-  sent it too (REMB-R1). An order sent from elsewhere is `dnse-<venue id>` and cannot be cancelled by a
+  under that id still has the symbol, side, quantity and price that were sent and, on the sandbox, was
+  created near its send, in the process that sent it too ("The order that was sent"). An order sent from elsewhere is `dnse-<venue id>` and cannot be cancelled by a
   client id. This holds on both environments.
 - **An order whose answer was lost** (`find_order`). It has no DNSE id here, so it is looked for by
   content in the order book: every page of it, NORMAL STOCK orders with the symbol, side, quantity and
-  price that were sent, `createdDate` not before the send, without the orders this home knows by DNSE's
-  id. One is the order, two or more are `ORDER_UNKNOWN`, reason `ambiguous`. An `orderType` that is not
+  price that were sent, `createdDate` from the send to 5 minutes after it on DNSE's clock (DNO-R3),
+  without the orders this home knows by DNSE's id. The measured clock difference, with the time of the
+  read in it, moves the 5 minutes later and never earlier. One is the order, two or more are `ORDER_UNKNOWN`, reason `ambiguous`. An `orderType` that is not
   known counts as LIMIT, as in every other read, because it proves no other order. The book lists the
-  orders of today, and a day begins at 00:00 in UTC+7: an order sent before that is `day_over` without a
-  request. Assumed, not documented: a new order is in the book within 90 s, and `createdDate` is the time
+  orders of today, and on the sandbox those of earlier days too. An order is looked for on its own day only,
+  on both: a day begins at 00:00 in UTC+7, and an order sent before that is `day_over` without a request. Assumed, not documented: a new order is in the book within 90 s, and `createdDate` is the time
   at which DNSE took the order. An equal order that another program sent after a lost one cannot be told
   from it.
 - **Hardcoded tick/lot/cap.** The pinned document publishes no per-instrument tick, lot or cap;
