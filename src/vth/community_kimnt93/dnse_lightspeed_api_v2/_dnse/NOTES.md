@@ -169,7 +169,7 @@ Seen in the live test of 2026-12-23. These rules read the connector's environmen
 
 | The sandbox | This connector, on `SANDBOX` only |
 |---|---|
-| `GET /market/instruments` answers 404 | no market data: tick and lot are those of the shipped profiles `vn_stock_hose`, `vn_stock_hnx` and `vn_stock_upcom`, the coarsest of the three (100 VND, 100 shares), because the exchange is unknown (`market: "unknown"`, no `max_qty`). A symbol must have the shape of a stock: three capitals or digits. `instruments()` is an error that says so, never an empty list |
+| `GET /market/instruments` answers 404 | no market data: tick 100 VND and lot 100 shares (DNO-R20), the coarsest of HOSE, HNX and UPCOM, because the exchange is unknown (`market: "unknown"`, no `max_qty`). Both are constants in `base.py`, with their source; no file of the core is read. A symbol must have the shape of a stock: three capitals or digits. `instruments()` is an error that says so, never an empty list |
 | `GET /price/{symbol}/secdef` answers 404 | no price band: the order check says `price band not checked: the sandbox has no market data` and goes on; DNSE decides on the price |
 | `GET /accounts/{accountNo}/executions/{orderId}` answers 404 | the fill is built from the order detail (below) |
 | `GET /accounts/{accountNo}/positions` lists its rows under `deals` | read like `positions` (on `LIVE` too, below) |
