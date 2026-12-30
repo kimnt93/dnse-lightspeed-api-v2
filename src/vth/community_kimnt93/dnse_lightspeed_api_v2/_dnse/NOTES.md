@@ -188,8 +188,8 @@ Seen in the live test of 2026-12-23. These rules read the connector's environmen
   in `open_orders` and gives no fill yet, because a fill id must not change its quantity. The fill
   carries `source: "order"`; without a price in the answer its price is `null`, "unknown", and its fee is
   too. The sandbox sends neither `averagePrice` nor `feeRate` in the list or the detail, so there the price
-  and the fee of a fill are unknown, and vth's own store keeps no such fill: it is read from DNSE each
-  time. With `averagePrice` the fee is computed from `feeRate` as for an execution. A `fillQuantity` above the order's quantity, another
+  and the fee of a fill are unknown, and vth's own store keeps no such fill: each new process reads it from
+  DNSE once (DNO-R21). With `averagePrice` the fee is computed from `feeRate` as for an execution. A `fillQuantity` above the order's quantity, another
   order's id or a value that is not a number is an error. The order list decides whether the fill is
   returned (DNO-R18, "A page is complete up to its cursor").
 
@@ -294,8 +294,14 @@ one. In doubt an order is asked again. The page is the one of a read that asks f
   `fillQuantity` equal to `quantity`; both reads describe the same order (DNO-R1); its `modifiedDate` is at
   least 2 minutes old, `GRACE`, on DNSE's clock at that read. Exactly 2 minutes is old enough. DNSE's clock is
   the `Date` header of its answers: without one, or more than 5 minutes from this machine's clock, no order is
-  settled. An order whose two creation times differ (DNO-R2), or with a fill that has no price, is not settled
-  either.
+  settled. An order whose two creation times differ (DNO-R2) is not settled either, nor is one with a fill
+  that has no price, but for the next point.
+- **An unknown price** (DNO-R21) keeps no order from being settled on the sandbox, when the fill comes from the order
+  detail. It stays unknown: the kept fill has price and fee `null`, as it was read. The price is unknown only while
+  neither the list nor the detail names an `averagePrice`. An order with a price of 0 in the detail, or with a
+  price that only the list names, is asked again. So is one with an execution without a price, and on `LIVE` every
+  order with a fill without a price. When DNSE names a price later, the line of the list differs and the order is
+  asked again.
 - **What is kept**: the fills as they were read, under DNSE's name, and the line of the list: number,
   `createdDate`, `modifiedDate`, state, side, symbol, quantity, price, `fillQuantity` and `averagePrice` when
   there is one. No fill is made from the list alone, and the name of a fill is worked out at each read.
@@ -590,7 +596,7 @@ numbers are the ones to count on.
   no executions, two for each order that can have a new fill (DNO-R12, "Which orders a read of the fills asks
   for"). 24 orders that finished 10 minutes apart: at most 50 requests, then at most 2 for the next read in the
   same process, and at most 4 in a new process that has the last cursor. A new process without a cursor asks for
-  every order once.
+  every order once. The same holds for the sandbox's orders, whose fills have no price (DNO-R21).
 - The connector does not count its requests and has no rate limiter of its own.
 
 ## Permission requirements

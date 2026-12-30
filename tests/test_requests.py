@@ -195,7 +195,7 @@ def test_a_read_that_leaves_orders_out_sends_only_requests_of_a_full_read(
             reads.append([(r.method, str(r.url), r.headers.raw, r.content) for r in venue.requests])
         return reads
 
-    venue = Venue(side, prices=True)  # vth keeps only what has a price
+    venue = Venue(side)
     first, second = asyncio.run(work())
     assert len(first) == (4 if side is Side.LIVE else 7)
     assert second == first[:1]

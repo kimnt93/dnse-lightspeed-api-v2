@@ -789,8 +789,8 @@ class DnseBase(VenueBase):
         except _NotOnSandbox as missing:
             raise ConnectorConfigError(
                 f"account '{self._account_key}' has no list of instruments: {_NO_MARKET_DATA}. A "
-                f"LIMIT order still works for any stock: tick {_COARSEST_TICK} VND and lot "
-                f"{_COARSEST_LOT} come from the shipped Vietnamese stock profiles.",
+                f"LIMIT order still works for any stock with tick {_COARSEST_TICK} VND and lot "
+                f"{_COARSEST_LOT}.",
                 field="instruments",
                 details=missing.details,
             ) from None
@@ -1506,7 +1506,8 @@ class DnseBase(VenueBase):
             different = self._same_order(row, payload, "executions")
             fills = tuple(wire.parse_fills(payload, name))
         differing.extend(different)
-        if not different and settled.is_settled(row, fills, self._at_dnse(asked)):
+        at, environment = self._at_dnse(asked), self.config.environment
+        if not different and settled.is_settled(row, detail, fills, at, environment):
             settled.KEPT.keep(account, row, fills)
         # The order may have finished after it was asked for, so its age counts from the answer.
         return settled.read_of(row, detail, fills, self._at_dnse(self.now()))

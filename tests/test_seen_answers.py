@@ -41,6 +41,22 @@ def test_the_sandbox_through_the_service(tmp_path: Path) -> None:
     )
 
 
+def test_dno_r21_through_the_service_orders_without_a_price_are_asked_once(tmp_path: Path) -> None:
+    accounts = Accounts(tmp_path)
+    tape = testing.SeenTape(accounts.venue.mock)
+    accounts.venue.answer = tape.handler
+    asyncio.run(
+        testing.filled_orders_without_a_price_are_asked_once(
+            accounts.process,
+            lambda _vth: None,
+            (dict(FIELDS), dict(CODE)),
+            Accounts.sandbox,
+            tape,
+            tmp_path,
+        )
+    )
+
+
 def test_the_order_event_of_the_sandbox_is_read() -> None:
     """The event has a price, a fee and times with 9 decimals. It says the same as the documented one: the
     account is to be read again."""
