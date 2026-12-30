@@ -50,6 +50,7 @@ from vector_trading.connectors.models import (  # type: ignore[import-untyped, u
 )
 
 from . import base as _connector
+from . import settled
 from .base import API_VERSION, CHALLENGE_TTL, DnseBase
 from .base import DnseBase as DnseSandbox  # the package's own suite names its class
 from .wire import SANDBOX_HOST, sign
@@ -1500,6 +1501,11 @@ class SeenTape:
         ]
 
 
+def a_new_process() -> None:
+    """From now on it is as in a new process of vth: no order is in memory."""
+    settled.KEPT = settled.Kept()
+
+
 def _signed(method: str, path: str) -> httpx.Request:
     """A signed request of the fixed clock's time, for what no connector asks the sandbox."""
     date, nonce = format_datetime(MockClock()(), usegmt=True), "0" * 32
@@ -1559,6 +1565,12 @@ async def the_sandbox_answers_in_its_real_shape(
         code, _ = await _ended(connector.auth({**_CODE, "passcode": "000000"}))
         assert (code, connector.authenticated) == ("CONNECTOR_AUTH_FAILED", False)
         await connector.auth(dict(_CODE))
+        code, refused = await _ended(connector.instruments())
+        assert (code, str(refused)) == (
+            "CONNECTOR_CONFIG",
+            f"account '{connector_class.id}:main' has no list of instruments: the sandbox has no "
+            "market data. A LIMIT order still works for any stock with tick 100 VND and lot 100.",
+        )
         ack = await connector.submit(order)
         number = str(ack.venue_order_id)
         assert ack.status is OrderStatus.PENDING
@@ -1721,6 +1733,7 @@ async def the_sandbox_through_the_service(
     real shape: a wrong code and a right one, the account, an order, a fill without a price, a cancel, and
     a list that has orders of two days. ``process`` gives the service of a new vth process on one home.
     """
+    a_new_process()
     mock, name = tape.mock, order.client_order_id
     yesterday = mock.past_order(mock.clock() - timedelta(days=1), 100)
 
@@ -1756,15 +1769,17 @@ async def the_sandbox_through_the_service(
         (row,) = await service.open_orders(target)
         assert (row["client_order_id"], row["venue_order_id"]) == (name, number)
         old = [f"{yesterday}-100", f"dnse-{yesterday}", Decimal(100), None, None]
-        assert (await shown(service))[0] == [old]
+        rows, _, asked = await shown(service)
+        assert (rows, asked) == ([old], 1)
 
         mock.clock.advance(timedelta(minutes=5))
         mock.fill(number)
         mine = [f"{number}-{order.qty}", name, order.qty, None, None]
         rows, cursor, asked = await shown(service)
-        assert (rows, asked) == ([old, mine], 2)
+        assert (rows, asked) == ([old, mine], 1)
         mock.clock.advance(timedelta(minutes=5))
-        assert await shown(service) == (rows, cursor, 2)  # without a price it is asked for again
+        for asked in (1, 0):  # it is settled now, also without a price
+            assert await shown(service) == (rows, cursor, asked)
         assert (await shown(service, cursor))[:2] == ([], cursor)
         assert service.fill_journal(target).read() == ([], 0)  # vth keeps the fills with a price
         code, _ = await _ended(service.cancel(target, name))
@@ -1779,8 +1794,60 @@ async def the_sandbox_through_the_service(
         listed = tape.said("GET", rf"{_NUMBER}/orders")[-1][1]["orders"]
         assert [row["transDate"][:10] for row in listed] == ["2026-03-23"] + ["2026-03-24"] * 2
     async with process() as service:
-        assert await shown(service) == (rows, cursor, 2)
+        a_new_process()
+        for asked in (2, 0):
+            assert await shown(service) == (rows, cursor, asked)
         assert service.fill_journal(target).read() == ([], 0)
+
+
+async def filled_orders_without_a_price_are_asked_once(
+    process: Callable[[], Any],
+    add: Callable[[Any], None],
+    steps: Sequence[dict[str, str] | None],
+    target: str,
+    tape: SeenTape,
+    home: Path,
+) -> None:
+    """DNO-R21 through the service that every vth command uses, on answers in the real shape: 24 filled
+    orders of three days without a price, read without a cursor by the new connectors of one process. At
+    most 50 requests, then at most 2, and the same 24 fills, whose price and fee are unknown. A new process
+    asks for each order once. No file in ``home`` changes."""
+    a_new_process()
+    now = tape.mock.clock()
+    numbers = [
+        tape.mock.past_order(now - timedelta(days=2 - day, minutes=10 * (8 - index)), 100)
+        for day in range(3)
+        for index in range(8)
+    ]
+
+    def files() -> dict[str, bytes]:
+        return {str(one): one.read_bytes() for one in sorted(home.rglob("*")) if one.is_file()}
+
+    async def read() -> tuple[int, list[dict[str, Any]]]:
+        async with process() as service:
+            tape.tape.clear()
+            page = await service.fills(target, None)
+            assert {verb for verb, *_ in tape.tape} == {"GET"}
+            assert "incomplete" not in page
+            return len(tape.tape), page["fills"]
+
+    async with process() as service:
+        add(service)
+        for inputs in steps:
+            await service.auth(target, inputs)
+    before = files()
+    count, fills = await read()
+    assert 24 < count <= 50
+    assert [fill["fill_id"] for fill in fills] == [f"{number}-100" for number in numbers]
+    assert {(fill["price"], fill["fee"], fill["source"]) for fill in fills} == {
+        (None, None, "order")
+    }
+    for _ in range(2):
+        again, same = await read()
+        assert (again <= 2, same) == (True, fills), again
+    a_new_process()
+    assert await read() == (count, fills)
+    assert files() == before
 
 
 # ------------------------------------------------------------------ a cash figure DNSE does not send

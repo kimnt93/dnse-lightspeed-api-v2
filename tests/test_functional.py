@@ -106,7 +106,7 @@ class Home:
 def installed(tmp_path_factory: pytest.TempPathFactory) -> Home:
     home = Home(tmp_path_factory.mktemp("functional"))
     done = home.run("install")
-    assert (done["status"], done["after"]["version"]) == ("changed", "2.1.2"), done
+    assert (done["status"], done["after"]["version"]) == ("changed", "2.1.3"), done
     return home
 
 

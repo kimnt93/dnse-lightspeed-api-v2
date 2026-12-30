@@ -7,6 +7,13 @@ license: MIT
 support_url: https://github.com/kimnt93/dnse-lightspeed-api-v2/issues
 former_names: [dnse, dnse-sandbox, kimnt93-dnse]
 changelog:
+  "2.1.3": |-
+    - A finished order of DNSE's sandbox is read once and not again at every read, also when DNSE gives no price
+      of its fill: 2 minutes after its last change it costs no request in the same vth process. The price and
+      the fee stay unknown. When DNSE names a price later, the order is read again.
+    - The error about the missing list of shares says that a limit order works for any stock with price step
+      100 VND and lot 100.
+    - No new request is sent to DNSE.
   "2.1.2": |-
     A stock order on DNSE's sandbox works again with a vth that ships no market profile. Without market data
     the price step is 100 VND and the lot 100 shares, as before. No request changes.
@@ -181,8 +188,8 @@ What DNSE offers and vth uses:
 
 - DNSE counts requests per second, hour and day. When one is used up, vth says so and waits; your sign-in stays.
 - DNSE lists today's orders, and on the sandbox those of earlier days too.
-- On the sandbox DNSE gives no price and no fee of a fill, so vth shows them as unknown and reads such fills from
-  DNSE each time. vth keeps the fills that have a price.
+- On the sandbox DNSE gives no price and no fee of a fill, so vth shows them as unknown and does not store such
+  fills: each new vth process reads them once.
 - While DNSE completes the fills of a finished order, that order and the fills after it can appear up to 2 minutes
   later.
 - On the sandbox this computer's clock must be right within 5 minutes; if it is not, orders sent from here are shown

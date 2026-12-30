@@ -1,4 +1,4 @@
-"""What a read of the fills keeps of an order and what it waits for, and when (DNO-R10 to DNO-R19).
+"""What a read of the fills keeps of an order, what it waits for, and when (DNO-R10 to R19, R21).
 
 In doubt an order is asked again. A settled order alone is kept: it is final, its fills add up and it
 did not change for ``GRACE``. The order list is read every time and decides: an order is answered from
@@ -14,14 +14,12 @@ from datetime import datetime, timedelta
 from decimal import Decimal
 from typing import TYPE_CHECKING, Any, Final, NamedTuple
 
-from vector_trading.connectors.models import Fill, OrderStatus
+from vector_trading.connectors.models import Environment, Fill, OrderStatus
 
 from . import wire
 
 if TYPE_CHECKING:
     from collections.abc import Iterable, Sequence
-
-    from vector_trading.connectors.models import Environment
 
 __all__ = [
     "GRACE", "KEPT", "Account", "Kept", "Read", "adds_up", "can_have_fills", "is_old", "is_settled",
@@ -110,11 +108,35 @@ def adds_up(row: dict[str, Any], fills: Iterable[Fill]) -> bool:
     return sum((fill.qty for fill in fills), Decimal(0)) == wire.listed_quantity(row)
 
 
-def is_settled(row: dict[str, Any], fills: Sequence[Fill], at: datetime | None) -> bool:
+def _has_its_price(
+    fill: Fill, row: dict[str, Any], detail: dict[str, Any] | None, environment: Environment
+) -> bool:
+    """Whether ``fill`` has a price or, on the sandbox, comes from an order without one (DNO-R21).
+
+    The price is unknown only while neither the list nor the detail names one: a price of 0 is named.
+    """
+    if fill.price is not None:
+        return fill.price > 0
+    return (
+        environment is Environment.SANDBOX
+        and detail is not None
+        and row.get("averagePrice") is None
+        and detail.get("averagePrice") is None
+    )
+
+
+def is_settled(
+    row: dict[str, Any],
+    detail: dict[str, Any] | None,
+    fills: Sequence[Fill],
+    at: datetime | None,
+    environment: Environment,
+) -> bool:
     """Whether ``fills``, read at ``at`` on DNSE's clock, are all that the order in ``row`` will have.
 
-    They add up, the list names the whole quantity of a filled order as filled, and each has a price.
-    The caller made sure that both reads describe the same order (DNO-R1).
+    They add up, the list names the whole quantity of a filled order as filled, and each has its price
+    (``_has_its_price``). ``detail`` is the order's detail when DNSE lists no executions. The caller
+    made sure that both reads describe the same order (DNO-R1).
     """
     filled, ordered = (wire.dec(row.get(name, 0), name) for name in ("fillQuantity", "quantity"))
     whole = wire.map_status(row.get("orderStatus")) is OrderStatus.FILLED
@@ -122,7 +144,7 @@ def is_settled(row: dict[str, Any], fills: Sequence[Fill], at: datetime | None) 
         is_old(row, at)
         and (filled == ordered if whole else filled <= ordered)
         and adds_up(row, fills)
-        and all(fill.price is not None and fill.price > 0 for fill in fills)
+        and all(_has_its_price(fill, row, detail, environment) for fill in fills)
     )
 
 

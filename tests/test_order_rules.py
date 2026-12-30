@@ -1,4 +1,4 @@
-"""The rules of an order, LSO-R1 to LSO-R11 and DNO-R1 to DNO-R20, each with its allowed and its
+"""The rules of an order, LSO-R1 to LSO-R11 and DNO-R1 to DNO-R21, each with its allowed and its
 refused case.
 
 They run through vth's connector service, which every command and tool uses, on scratch homes and DNSE's
@@ -2112,7 +2112,7 @@ def test_old_orders_cost_no_requests(
         count, again = await read(page.cursor)
         assert (count <= 4, again.fills, again.cursor) == (True, (), page.cursor), count
 
-    venue = _side(listed, side, prices=True)  # vth keeps only what has a price
+    venue = _side(listed, side)
     run(work())
 
 
@@ -2196,7 +2196,7 @@ def test_the_fills_are_those_of_a_full_read(listed: bool, new_process: Callable[
             left_out += len(all_of_them) - len(asked)
 
     testing_cursor = base.fills_cursor
-    venue = _side(listed, prices=True)  # vth keeps only what has a price
+    venue = _side(listed)
     run(work())
     assert left_out > CASES
 
@@ -2237,7 +2237,7 @@ def test_only_a_settled_order_is_kept(listed: bool, new_process: Callable[[], No
                     mock.clock.advance(timedelta(seconds=1))
                     age += 1
 
-    venue = _side(listed, prices=True)  # vth keeps only what has a price
+    venue = _side(listed, prices=True)  # its ages have microseconds
     run(work())
 
 
@@ -2273,7 +2273,7 @@ def test_dno_r11_the_examples(
             await _fits(await _next_process(venue, first))
             assert _orders_asked(venue) == asked
 
-    venue = _side(listed, prices=True)  # vth keeps only what has a price
+    venue = _side(listed)
     run(work())
 
 
@@ -2308,7 +2308,7 @@ def test_dno_r11_without_a_measured_clock_difference_nothing_is_kept(
             await _fits(await _next_process(venue, first))
             assert _orders_asked(venue) == ([] if kept and ahead == 300 else [number]), age
 
-    venue = _side(listed, prices=True)  # vth keeps only what has a price
+    venue = _side(listed)
     inner = venue.answer
     run(work())
 
@@ -2333,7 +2333,7 @@ def test_dno_r12_a_final_order_2_minutes_before_the_cursor_is_not_asked(
         assert (page.fills, page.cursor) == ((), cursor)
         assert _orders_asked(venue) == [*[older] * asked, still_open, last]
 
-    venue = _side(listed, prices=True)  # vth keeps only what has a price
+    venue = _side(listed)
     run(work())
 
 
@@ -2351,7 +2351,7 @@ def test_dno_r10_a_kept_order_that_changed_is_asked_also_before_the_cursor(liste
             await _fits(await _next_process(venue, first), cursor)
             assert _orders_asked(venue) == wanted
 
-    venue = _side(listed, prices=True)  # vth keeps only what has a price
+    venue = _side(listed)
     run(work())
 
 
@@ -2452,7 +2452,7 @@ def test_dno_r10_two_reads_at_the_same_time(listed: bool, new_process: Callable[
             thread.join(60)
         assert pages == [("ok", whole)] * 2
 
-    venue = _side(listed, prices=True)  # vth keeps only what has a price
+    venue = _side(listed)
     run(work())
 
 
@@ -2874,7 +2874,9 @@ def test_dno_r14_a_cursor_past_the_place_of_the_order_stays(listed: bool) -> Non
 
 
 @pytest.mark.parametrize("apart", [-1, -0.5, 0.5, 1])
-@pytest.mark.parametrize("state", ["Filled", "PartiallyFilled"], ids=["finished", "open-in-the-list"])
+@pytest.mark.parametrize(
+    "state", ["Filled", "PartiallyFilled"], ids=["finished", "open-in-the-list"]
+)
 def test_dno_r14_the_place_is_the_createdDate_of_the_list(state: str, apart: float) -> None:
     """The order detail has another ``createdDate`` than the list, by at most the second of DNO-R2: earlier
     or later. The page ends before the one of the list. A fill from just before it is in the page, and one
@@ -3006,7 +3008,7 @@ def test_a_later_fill_is_booked_once(listed: bool, new_process: Callable[[], Non
                 passed += 1
                 assert _ids(page) == []
 
-    venue = _side(listed, prices=True)  # vth keeps only what has a price
+    venue = _side(listed)
     run(work())
     assert 10 < passed < CASES // 8 - 10
 
@@ -4303,3 +4305,205 @@ def test_dno_r20_an_order_without_market_data(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, shipped: bool
 ) -> None:
     run(testing.an_order_without_market_data(SANDBOX, monkeypatch, tmp_path, shipped=shipped))
+
+
+# ----- DNO-R21: on the sandbox an unknown price of the order detail keeps no order from being settled
+
+
+class OnePrice:
+    """One order of 100 shares at 25,000, whose price the list, the detail and the execution name or not.
+
+    ``detail``: the fill comes from the order detail. The live connector never asks for one, because DNSE
+    lists every execution on live. There the test gives it the detail by hand.
+    """
+
+    def __init__(self, side: Side, forget: Callable[[], None], *, detail: bool = True) -> None:
+        self.venue, self.forget, self.detail = Venue(side, prices=True), forget, detail
+        self.second = SecondRead(self.venue, listed=not detail)
+        self.number, self.first = "", None
+
+    async def order(
+        self, ago: float, in_list: Any = GONE, price: Any = GONE, **fields: Any
+    ) -> None:
+        """A new process and a new order, filled ``ago`` seconds ago."""
+        self.forget()
+        mock, self.first = self.venue.mock, self.first or await self.venue.signed_in()
+        mock._orders.clear()
+        self.number = mock.past_order(mock.clock() - timedelta(seconds=ago), 100, **fields)
+        self.names(in_list, price)
+
+    def names(self, in_list: Any, price: Any) -> None:
+        """What DNSE says from now on: the price in the list, and in the detail and the execution."""
+        row, (report,) = (
+            self.venue.mock._orders[self.number],
+            self.venue.mock._executions[self.number],
+        )
+        for held, name, value in ((row, "averagePrice", in_list), (report, "lastPrice", price)):
+            held.pop(name, None)
+            held.update({} if value is GONE else {name: value})
+        self.second.changes = {"averagePrice": price}
+
+    async def read(self) -> tuple[bool, str, Any]:
+        """The next read by a new connector: whether it asked for the order, how it ended and its fills."""
+        connector, by_hand = await _later(self.venue, self.first), []
+        if self.detail and self.venue.side is Side.LIVE:
+            call = connector._call
+
+            async def not_listed(method: str, path: str, **how: Any) -> Any:
+                if "/executions/" in path:
+                    raise base._NotOnSandbox("not found")
+                if "/orders/" in path:
+                    by_hand.append(path.rpartition("/")[2])
+                    return self.second._answer(
+                        httpx.Request(method, f"https://{HOST}{path}")
+                    ).json()
+                return await call(method, path, **how)
+
+            connector._call = not_listed
+        self.venue.requests.clear()
+        ended, page = await _read(connector, None)
+        asked = _orders_asked(self.venue) or by_hand
+        assert asked in ([], [self.number])
+        return bool(asked), ended, page.fills if ended == "ok" else None
+
+    async def asked(self, times: int = 3) -> list[bool]:
+        """Whether each of the next reads asked for the order. No fill has a price."""
+        said = [await self.read() for _ in range(times)]
+        for _, ended, fills in said:
+            assert ended == "ok"
+            assert [(f.price, f.fee) for f in fills] == [(None, None) if self.detail else (0, 0)]
+        return [asked for asked, _, _ in said]
+
+
+def test_dno_r21_an_unknown_price_can_be_settled(new_process: Callable[[], None]) -> None:
+    """Drawn environments, sources, prices and ages against a read that asks for all. An order whose fill
+    has no price is in memory only on the sandbox, from the detail, after 2 minutes, and while neither
+    answer names a price. The page is that of the full read, also after DNSE names a price."""
+    rng, seen = random.Random(SEED), set()
+    prices = (GONE, GONE, None, None, 0, "0", -1, 24900)
+    sides = [
+        OnePrice(side, new_process, detail=detail)
+        for side in (Side.SANDBOX, Side.LIVE)
+        for detail in (True, False)
+    ]
+
+    async def same_as_a_full_read(one: OnePrice) -> tuple[bool, Any]:
+        kept = base.settled.KEPT
+        new_process()
+        every = await one.read()
+        base.settled.KEPT = kept
+        asked, *said = await one.read()
+        assert (every[0], said) == (True, list(every[1:]))
+        return asked, said[1]
+
+    async def work() -> None:
+        for case in range(CASES):
+            one, in_list, price = rng.choice(sides), rng.choice(prices), rng.choice(prices)
+            age = rng.choice([0, 60, 119, 119.999999, 120, 120.000001, 7200, 200000])
+            rest = rng.choice([0, 100])
+            state = {"quantity": 200, "orderStatus": "Canceled"} if rest else {}
+            await one.order(age, in_list, price, **state)
+            none = {GONE, None}
+            unknown = one.detail and price in none and in_list in none
+            has_price = price not in none and Decimal(price) > 0
+            sandbox = one.venue.side is Side.SANDBOX
+            keeps = age >= 120 and (has_price or (unknown and sandbox))
+            for turn in range(3):
+                asked, fills = await same_as_a_full_read(one)
+                assert asked is not (keeps and turn > 0), (
+                    case,
+                    one.venue.side,
+                    in_list,
+                    price,
+                    age,
+                )
+                for fill in (fills or ()) if one.detail else ():
+                    wanted = Decimal(24900) if has_price else None
+                    assert (fill.price, fill.fee is None) == (wanted, not has_price), case
+            seen.add((sandbox, unknown, age >= 120, keeps))
+            one.names(24800, 24800)
+            for turn in range(2):
+                asked, (fill,) = await same_as_a_full_read(one)
+                assert (asked, fill.price) == (turn == 0 or age < 120, 24800), case
+
+    run(work())
+    assert {(True, True, True, True), (True, True, False, False)} <= seen
+    assert {(False, True, True, False), (False, True, False, False)} <= seen
+
+
+@pytest.mark.parametrize("nothing", [GONE, None], ids=["no field", "null"])
+def test_dno_r21_the_examples(nothing: Any, new_process: Callable[[], None]) -> None:
+    """100 of 100 without a price: exactly 2 minutes, and 1 second less until the second is over. A new
+    process asks once. On live the order is asked for at every read."""
+
+    async def work() -> None:
+        sandbox, live = (OnePrice(side, new_process) for side in (Side.SANDBOX, Side.LIVE))
+        await sandbox.order(120, nothing, nothing)
+        assert await sandbox.asked() == [True, False, False]
+        new_process()
+        assert await sandbox.asked() == [True, False, False]
+        await sandbox.order(119, nothing, nothing)
+        assert await sandbox.asked() == [True, True, True]
+        sandbox.venue.mock.clock.advance(timedelta(seconds=1))
+        assert await sandbox.asked() == [True, False, False]
+        for ago in (120, 7200):
+            await live.order(ago, nothing, nothing)
+            assert await live.asked() == [True, True, True]
+
+    run(work())
+
+
+def test_dno_r21_a_price_of_0_in_the_detail_is_asked_for(new_process: Callable[[], None]) -> None:
+    async def work() -> None:
+        one = OnePrice(Side.SANDBOX, new_process)
+        for in_list in (GONE, None, 0, 24900):
+            for zero in (0, "0"):
+                await one.order(7200, in_list, zero)
+                assert await one.asked() == [True, True, True], (in_list, zero)
+
+    run(work())
+
+
+def test_dno_r21_a_price_that_only_the_list_names_is_asked_for(
+    new_process: Callable[[], None],
+) -> None:
+    async def work() -> None:
+        one = OnePrice(Side.SANDBOX, new_process)
+        for in_list in (24900, "24900", 0):
+            for nothing in (GONE, None):
+                await one.order(7200, in_list, nothing)
+                assert await one.asked() == [True, True, True], (in_list, nothing)
+
+    run(work())
+
+
+@pytest.mark.parametrize("side", [Side.SANDBOX, Side.LIVE])
+def test_dno_r21_an_execution_without_a_price_is_asked_for(
+    side: Side, new_process: Callable[[], None]
+) -> None:
+    async def work() -> None:
+        one = OnePrice(side, new_process, detail=False)
+        await one.order(7200)
+        assert await one.asked() == [True, True, True]
+
+    run(work())
+
+
+@pytest.mark.parametrize("later", [False, True], ids=["same process", "new process"])
+def test_dno_r21_a_price_that_is_named_later_is_read(
+    later: bool, new_process: Callable[[], None]
+) -> None:
+    async def work() -> None:
+        one = OnePrice(Side.SANDBOX, new_process)
+        await one.order(7200)
+        assert await one.asked() == [True, False, False]
+        for price in (24900, 24800):
+            one.names(price, price)
+            if later:
+                new_process()
+            for asks in (True, False):
+                asked, _, (fill,) = await one.read()
+                assert (asked, fill.price) == (asks, price)
+                assert fill.fee is not None
+
+    run(work())
